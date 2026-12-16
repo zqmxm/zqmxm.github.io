@@ -18,7 +18,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Merge chunks, publish release, cleanup
+      - name: Merge chunks and publish one release
         env:
           GH_TOKEN: ${{ github.token }}
           IN_PREFIX: ${{ inputs.prefix }}
@@ -32,10 +32,4 @@ jobs:
           ls -lh "$IN_FILENAME"
           gh release create "$IN_TAG" "$IN_FILENAME" \
             --title "$IN_FILENAME" \
-            --notes "由网盘站内上传（大文件通道）" || true
-          rm -rf "$D" "$IN_FILENAME"
-          git config user.name "pan-bot"
-          git config user.email "pan-bot@users.noreply.github.com"
-          git add -A
-          git diff --cached --quiet || git commit -m "pan: cleanup chunks $IN_PREFIX"
-          git push || true
+            --notes "由网盘站内上传自动发布"
