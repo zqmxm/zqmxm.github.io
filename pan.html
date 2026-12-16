@@ -63,36 +63,22 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
 <p class="sub">公开文件与工具下载，点击即取，无需登录、无需密码。</p>
 
 <div class="upload">
-  <div class="txt"><b>上传压缩包 / 文件</b>在本页直接选文件、直接传，不跳 GitHub；列表自动出现，访客免登录下载。</div>
+  <div class="txt"><b>上传文件</b>所有文件自动发布成独立 Release，列表自动出现，访客免登录下载。单个 ≤2 GiB。</div>
   <button class="btn" id="upOpen">＋ 选择文件上传</button>
-  <button class="btn ghost" id="bigOpen">大文件通道（≤2 GiB）</button>
 </div>
 
 <div class="panel" id="panel">
-  <h3>站内上传</h3>
+  <h3>上传文件（自动发布到 Release）</h3>
   <label>上传凭据（GitHub 令牌，只保存在你本机浏览器，不写进网站代码）</label>
   <input type="password" id="tok" placeholder="ghp_…" autocomplete="off">
   <div class="row"><label class="chk"><input type="checkbox" id="rem"> 记住令牌，以后不用再填</label></div>
-  <label>选择文件（可多选，压缩包 / 任意格式，单个 ≤100 MiB）</label>
+  <label>选择文件（可多选，任意格式，单个 ≤2 GiB）</label>
   <div class="drop" id="drop"><b>点击选择，或把文件拖到这里</b><span id="fname">尚未选择文件</span></div>
   <input type="file" id="file" multiple style="display:none">
   <div class="pbar" id="pbar"><i id="pin"></i></div>
-  <div class="row"><button class="btn" id="go">开始上传</button><button class="btn ghost" id="clr">清除已存令牌</button></div>
+  <div class="row"><button class="btn" id="go">开始上传并发布</button><button class="btn ghost" id="clr">清除已存令牌</button></div>
   <div class="stat" id="stat"></div>
-  <div class="mini">首次需填入一次有 repo 写权限的令牌并勾选记住，之后点上传就只在本页完成。不要在公用设备上勾选「记住」。超过 100 MiB 的单个文件点上方「大文件通道」按钮，同样在本页完成。</div>
-</div>
-
-<div class="panel" id="bigPanel">
-  <h3>大文件通道（站内发布，不跳 GitHub）</h3>
-  <label>上传凭据（与上方共用，只存本机浏览器）</label>
-  <input type="password" id="tok2" placeholder="ghp_…" autocomplete="off">
-  <label>选择单个大文件（≤2 GiB，自动分片上传）</label>
-  <div class="drop" id="bdrop"><b>点击选择，或把文件拖到这里</b><span id="bfname">尚未选择文件</span></div>
-  <input type="file" id="bfile" style="display:none">
-  <div class="pbar" id="bpbar"><i id="bpin"></i></div>
-  <div class="row"><button class="btn" id="bgo">开始上传并发布</button></div>
-  <div class="stat" id="bstat"></div>
-  <div class="mini">文件切成 8 MiB 分片在本页直传，随后由 GitHub 云端自动合并成 Release 附件并清理分片。全过程不离开本页、不需要打开 GitHub 网页。发布成功后会自动出现在下方下载列表。手机端建议 ≤500 MiB，超大文件用电脑浏览器更稳。</div>
+  <div class="mini">每个文件会单独自动创建一个 Release，全程在本页完成、不跳 GitHub。首次填一次有 repo 写权限的令牌并勾选记住，之后直接选文件即可。不要在公用设备上勾选「记住」。云端合并约需 1～6 分钟，手机端建议 ≤500 MiB，超大文件用电脑浏览器更稳。</div>
 </div>
 
 <input class="search" id="q" placeholder="搜索文件名或软件名…" autocomplete="off">
@@ -101,10 +87,10 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
 <div id="own"></div>
 
 <div class="cap" id="cap">容量：读取中…</div>
-<div class="note"><b>自动同步</b>：本页会自动读取 <code>omni-repo</code> 与本仓库的 Release 附件，你发布到 <b>Release 附件</b>的 exe / apk / 压缩包后，<b>刷新本页即自动出现</b>（数据缓存 30 分钟）。站内上传的文件也会自动加入列表。</div>
+<div class="note"><b>自动同步</b>：本页会自动读取 <code>omni-repo</code> 与本仓库的 Release 附件，任何新 Release 附件<b>刷新本页即自动出现</b>（数据缓存 30 分钟）。你在本页上传的文件同样自动加入列表。</div>
 <div class="note"><b>关于下载</b>：所有「下载」按钮均为直链，点击后浏览器直接保存文件，不弹登录框。压缩包（.zip / .rar / .7z）自动归入「压缩包 / 源码包」分组；Windows 程序与安卓应用为可直接运行的安装包。</div>
-<div class="note"><b>单文件上限</b>：本页站内直传 <b>100 MiB</b>（GitHub 仓库单文件硬上限，已比网页版 25 MiB 大）→ Release 附件 <b>2 GiB</b>。超过 100 MiB 走站内「大文件通道」（≤2 GiB，自动分片 + 云端合并成 Release 附件）；Git LFS 单文件同为 2 GiB，但不能用于 Pages 站点且需命令行，不走这条路。</div>
-<div class="note"><b>容量上限（已开到最大）</b>：这个盘没有配额开关，GitHub 对仓库只给建议值——建议 <b>&lt;1 GB</b>、强烈建议 <b>&lt;5 GB</b>，官方推荐最大磁盘占用 <b>10 GB</b>。下载区 Release 附件不占仓库容量，<b>总量与下载流量均不限</b>。所以实际可用空间 = 仓库区按 1~10 GB 用 + 大文件全丢 Release 无限量。</div>
+<div class="note"><b>上传规则</b>：所有文件统一走 Release 附件通道，<b>每个文件单独自动创建一个 Release</b>；单个 &lt;2 GiB，自动分片上传 + 云端合并。Git LFS 单文件同为 2 GiB，但不能用于 Pages 站点且需命令行，不走这条路。</div>
+<div class="note"><b>容量上限（已开到最大）</b>：这个盘没有配额开关，GitHub 对仓库只给建议值——建议 <b>&lt;1 GB</b>、强烈建议 <b>&lt;5 GB</b>，官方推荐最大磁盘占用 <b>10 GB</b>。下载区 Release 附件不占仓库容量，<b>总量与下载流量均不限</b>。所以实际可用空间 = 仓库区按 1~10 GB 用 + 全部文件以 Release 附件存放，不受容量建议线约束。</div>
 </main>
 <footer>zqm · 文件托管于 GitHub Releases 与本仓库 · 长期有效</footer>
 <script>
@@ -178,7 +164,7 @@ function save(k,d){try{localStorage.setItem(k,JSON.stringify({t:Date.now(),d:d})
 function showRepo(d){
   if(!d||typeof d.size!=='number')return;
   const kb=d.size, mb=(kb/1024).toFixed(2);
-  document.getElementById('cap').innerHTML='仓库已用 <b>'+mb+' MB</b> ／ 建议 1 GB（约 '+(kb/1048576*100).toFixed(2)+'%）· 大文件走 Release 不计入';
+  document.getElementById('cap').innerHTML='仓库已用 <b>'+mb+' MB</b> ／ 建议 1 GB（约 '+(kb/1048576*100).toFixed(2)+'%）· 文件均存于 Release，不计入';
 }
 function showOwn(arr){
   if(!Array.isArray(arr))return;
@@ -205,14 +191,14 @@ if(!cOwn||!cRepo||!cRel){
   });
 }
 
-/* ===== 站内上传：令牌仅存本机，不写入仓库源码 ===== */
+/* ===== 统一上传：所有文件 -> 分片 -> 云端合并 -> 每个文件单独一个 Release ===== */
 const REPO_API='https://api.github.com/repos/zqmxm/zqmxm.github.io';
-const RAW='https://raw.githubusercontent.com/zqmxm/zqmxm.github.io/main/files/';
-const MAX=100*1024*1024;
+const WF='https://api.github.com/repos/zqmxm/zqmxm.github.io/actions/workflows/pan-bigfile.yml/dispatches';
+const CHUNK=8*1024*1024, MAX=2*1024*1024*1024;
+const TKEY='pan_upload_token';
 const panel=document.getElementById('panel'), fileEl=document.getElementById('file');
 const tok=document.getElementById('tok'), rem=document.getElementById('rem');
 const stat=document.getElementById('stat'), pbar=document.getElementById('pbar'), pin=document.getElementById('pin');
-const TKEY='pan_upload_token';
 try{const t=localStorage.getItem(TKEY);if(t){tok.value=t;rem.checked=true}}catch(e){}
 function msg(t,cls){stat.textContent=t;stat.className='stat'+(cls?' '+cls:'')}
 function prog(p){pbar.style.display='block';pin.style.width=p+'%'}
@@ -222,14 +208,13 @@ document.getElementById('upOpen').onclick=toggle;
 tok.addEventListener('change',()=>{if(rem.checked){try{localStorage.setItem(TKEY,tok.value.trim())}catch(e){}}});
 rem.addEventListener('change',()=>{try{rem.checked?localStorage.setItem(TKEY,tok.value.trim()):localStorage.removeItem(TKEY)}catch(e){}});
 document.getElementById('clr').onclick=()=>{try{localStorage.removeItem(TKEY)}catch(e){}tok.value='';rem.checked=false;msg('已清除本机保存的令牌','ok')};
-document.getElementById('drop').onclick=()=>fileEl.click();
 const drop=document.getElementById('drop');
+drop.onclick=()=>fileEl.click();
 ['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hot')}));
 ['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hot')}));
-drop.addEventListener('drop',e=>{if(e.dataTransfer.files.length)fileEl.files=e.dataTransfer.files;showFiles()});
+drop.addEventListener('drop',e=>{if(e.dataTransfer.files.length){fileEl.files=e.dataTransfer.files;showFiles()}});
 fileEl.addEventListener('change',showFiles);
 function showFiles(){const f=fileEl.files;document.getElementById('fname').textContent=f.length?(f.length+' 个文件：'+Array.from(f).slice(0,4).map(x=>x.name).join('、')+(f.length>4?' …':'')):'尚未选择文件'}
-function b64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file)})}
 async function gh(method,path,body,t){
   const h={'Accept':'application/vnd.github+json','Authorization':'Bearer '+t};
   if(body!==undefined)h['Content-Type']='application/json';
@@ -238,110 +223,75 @@ async function gh(method,path,body,t){
   if(!r.ok)throw new Error(d.message||('HTTP '+r.status));
   return d;
 }
+function ab2b64(buf){const b=new Uint8Array(buf),C=0x8000;let o='';for(let i=0;i<b.length;i+=C)o+=String.fromCharCode.apply(null,b.subarray(i,i+C));return btoa(o)}
+function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
 document.getElementById('go').onclick=async()=>{
   const t=tok.value.trim(), fs=Array.from(fileEl.files||[]);
   if(!t)return msg('请先填入 GitHub 令牌','err');
   if(!fs.length)return msg('请先选择文件','err');
-  for(const f of fs)if(f.size>MAX)return msg('「'+f.name+'」超过 100 MiB，请走 Release 大文件通道','err');
+  for(const f of fs)if(f.size>MAX)return msg('「'+f.name+'」超过 2 GiB，请先分卷压缩','err');
   if(rem.checked){try{localStorage.setItem(TKEY,t)}catch(e){}}
   const btn=document.getElementById('go');btn.disabled=true;
+  let entries=[], jobs=[];
   try{
-    msg('读取文件中…');prog(5);
-    const contents=[];for(let i=0;i<fs.length;i++){contents.push(await b64(fs[i]));prog(5+Math.round((i+1)/fs.length*25))}
-    msg('连接仓库…');prog(32);
-    const ref=await gh('GET','/git/ref/heads/main',undefined,t);
-    const commit=await gh('GET','/git/commits/'+ref.object.sha,undefined,t);
-    const treeSha=commit.tree.sha;
-    msg('上传文件内容…');prog(45);
-    const entries=[];
-    for(let i=0;i<fs.length;i++){
-      const b=await gh('POST','/git/blobs',{content:contents[i],encoding:'base64'},t);
-      entries.push({path:'files/'+fs[i].name,mode:'100644',type:'blob',sha:b.sha});
-      prog(45+Math.round((i+1)/fs.length*30));
-    }
-    msg('写入仓库…');prog(80);
-    const tree=await gh('POST','/git/trees',{base_tree:treeSha,tree:entries},t);
-    const nc=await gh('POST','/git/commits',{message:'pan: 站内上传 '+fs.length+' 个文件',tree:tree.sha,parents:[ref.object.sha]},t);
-    await gh('PATCH','/git/refs/heads/main',{sha:nc.sha},t);
-    prog(100);
-    fs.forEach(f=>{
-      const name=f.name, url=RAW+encodeURIComponent(name);
-      const i=OWN.findIndex(x=>x.f===name);
-      const o={n:name.replace(/\.[^.]+$/,''),f:name,s:size(f.size),u:url,t:''};
-      if(i>=0)OWN[i]=o;else OWN.push(o);
+    // 1) 所有文件切成 8 MiB 分片，逐片上传为 blob，一次 tree/commit 写入
+    const stamp=Date.now(), parts=[];
+    fs.forEach((f,fi)=>{
+      const n=Math.ceil(f.size/CHUNK), prefix='p'+stamp+'-'+fi, tag='pan-'+stamp+'-'+fi;
+      jobs.push({f,prefix,tag,n});
+      for(let i=0;i<n;i++)parts.push({f,idx:i,path:'files/_chunks/'+prefix+'/part_'+String(i).padStart(4,'0')});
     });
-    try{localStorage.removeItem(CKEY);localStorage.removeItem(RKEY)}catch(e){}
-    render(q.value);
-    msg('上传成功！'+fs.length+' 个文件已加入列表，可直接下载（全网同步约 1 分钟）','ok');
-    fileEl.value='';showFiles();
-  }catch(e){msg('上传失败：'+e.message,'err');prog(0)}
-  btn.disabled=false;
-};
-
-/* ===== 大文件通道：站内分片 -> Actions 云端合并成 Release 附件 ===== */
-const CHUNK=8*1024*1024, WF='https://api.github.com/repos/zqmxm/zqmxm.github.io/actions/workflows/pan-bigfile.yml/dispatches';
-const bigPanel=document.getElementById('bigPanel'), bfileEl=document.getElementById('bfile');
-const tok2=document.getElementById('tok2'), bstat=document.getElementById('bstat');
-const bpbar=document.getElementById('bpbar'), bpin=document.getElementById('bpin');
-function bmsg(t,cls){bstat.textContent=t;bstat.className='stat'+(cls?' '+cls:'')}
-function bprog(p){bpbar.style.display='block';bpin.style.width=p+'%'}
-function syncTok(from,to){to.value=from.value}
-tok.addEventListener('input',()=>syncTok(tok,tok2));
-tok2.addEventListener('input',()=>{syncTok(tok2,tok);if(rem.checked){try{localStorage.setItem(TKEY,tok2.value.trim())}catch(e){}}});
-document.getElementById('bigOpen').onclick=()=>{bigPanel.classList.toggle('on');if(bigPanel.classList.contains('on'))bigPanel.scrollIntoView({behavior:'smooth',block:'nearest'})};
-document.getElementById('bdrop').onclick=()=>bfileEl.click();
-const bdrop=document.getElementById('bdrop');
-['dragenter','dragover'].forEach(ev=>bdrop.addEventListener(ev,e=>{e.preventDefault();bdrop.classList.add('hot')}));
-['dragleave','drop'].forEach(ev=>bdrop.addEventListener(ev,e=>{e.preventDefault();bdrop.classList.remove('hot')}));
-bdrop.addEventListener('drop',e=>{if(e.dataTransfer.files.length){bfileEl.files=e.dataTransfer.files;bshow()}});
-bfileEl.addEventListener('change',bshow);
-function bshow(){const f=bfileEl.files[0];document.getElementById('bfname').textContent=f?(f.name+'（'+size(f.size)+'）'):'尚未选择文件'}
-function ab2b64(buf){const b=new Uint8Array(buf),C=0x8000;let o='';for(let i=0;i<b.length;i+=C)o+=String.fromCharCode.apply(null,b.subarray(i,i+C));return btoa(o)}
-function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
-document.getElementById('bgo').onclick=async()=>{
-  const t=(tok2.value||tok.value).trim(), f=bfileEl.files[0];
-  if(!t)return bmsg('请先填入 GitHub 令牌（与上方共用）','err');
-  if(!f)return bmsg('请先选择文件','err');
-  if(f.size>2*1024*1024*1024)return bmsg('超过 2 GiB，请先分卷压缩','err');
-  const n=Math.ceil(f.size/CHUNK), prefix='p'+Date.now(), tag='pan-'+Date.now();
-  const btn=document.getElementById('bgo');btn.disabled=true;
-  try{
-    if(rem.checked){try{localStorage.setItem(TKEY,t)}catch(e){}}
-    bmsg('分片上传中（共 '+n+' 片）…');bprog(2);
-    const entries=[];
-    for(let i=0;i<n;i++){
-      const buf=await f.slice(i*CHUNK,(i+1)*CHUNK).arrayBuffer();
+    msg('分片上传中（共 '+parts.length+' 片）…');prog(2);
+    for(let k=0;k<parts.length;k++){
+      const p=parts[k], buf=await p.f.slice(p.idx*CHUNK,(p.idx+1)*CHUNK).arrayBuffer();
       const b=await gh('POST','/git/blobs',{content:ab2b64(buf),encoding:'base64'},t);
-      entries.push({path:'files/_chunks/'+prefix+'/part_'+String(i).padStart(4,'0'),mode:'100644',type:'blob',sha:b.sha});
-      bprog(2+Math.round((i+1)/n*68));
-      bmsg('分片上传中 '+(i+1)+' / '+n);
+      p.sha=b.sha;
+      prog(2+Math.round((k+1)/parts.length*58));
+      msg('分片上传中 '+(k+1)+' / '+parts.length);
     }
-    bmsg('写入仓库…');bprog(72);
+    msg('写入仓库…');prog(62);
     const ref=await gh('GET','/git/ref/heads/main',undefined,t);
     const cm=await gh('GET','/git/commits/'+ref.object.sha,undefined,t);
+    entries=parts.map(p=>({path:p.path,mode:'100644',type:'blob',sha:p.sha}));
     const tr=await gh('POST','/git/trees',{base_tree:cm.tree.sha,tree:entries},t);
-    const nc=await gh('POST','/git/commits',{message:'pan: bigfile chunks '+n+' ('+f.name+')',tree:tr.sha,parents:[ref.object.sha]},t);
+    const nc=await gh('POST','/git/commits',{message:'pan: upload chunks '+fs.length+' files',tree:tr.sha,parents:[ref.object.sha]},t);
     await gh('PATCH','/git/refs/heads/main',{sha:nc.sha},t);
-    bmsg('触发云端合并…');bprog(80);
-    const d=await fetch(WF,{method:'POST',headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+t,'Content-Type':'application/json'},
-      body:JSON.stringify({ref:'main',inputs:{prefix:prefix,filename:f.name,tag:tag}})});
-    if(!d.ok){const e=await d.json().catch(()=>({}));throw new Error(e.message||('HTTP '+d.status))}
-    bmsg('云端合并中，等待发布…');bprog(88);
-    let done=false;
-    for(let k=0;k<40;k++){
-      await sleep(9000);
-      const r=await fetch('https://api.github.com/repos/zqmxm/zqmxm.github.io/releases?per_page=5',{headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+t}});
-      if(r.ok){const rs=await r.json();if(rs.some(x=>x.tag_name===tag&&(x.assets||[]).some(a=>a.name===f.name))){done=true;break}}
-      bmsg('云端合并中，已等待 '+((k+1)*9)+' 秒…');
+    // 2) 每个文件单独触发一次云端合并（各自独立 Release）
+    prog(70);
+    for(let j=0;j<jobs.length;j++){
+      const o=jobs[j];
+      msg('触发云端合并 '+(j+1)+' / '+jobs.length+'：'+o.f.name);
+      const d=await fetch(WF,{method:'POST',headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+t,'Content-Type':'application/json'},
+        body:JSON.stringify({ref:'main',inputs:{prefix:o.prefix,filename:o.f.name,tag:o.tag}})});
+      if(!d.ok){const e=await d.json().catch(()=>({}));throw new Error(e.message||('HTTP '+d.status))}
     }
-    bprog(100);
+    // 3) 等待所有 Release 发布完成
+    msg('云端合并中，等待 '+fs.length+' 个 Release 发布…');prog(78);
+    const left=new Set(jobs.map(o=>o.tag));let sec=0;
+    for(let k=0;k<60&&left.size;k++){
+      await sleep(9000); sec+=9;
+      const r=await fetch('https://api.github.com/repos/zqmxm/zqmxm.github.io/releases?per_page=100',{headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+t}});
+      if(r.ok){const rs=await r.json();rs.forEach(x=>{if((x.assets||[]).length)left.delete(x.tag_name)})}
+      msg('云端合并中，已等待 '+sec+' 秒，剩 '+left.size+' 个…');
+    }
+    // 4) 一次性清理所有分片（与云端发布解耦，失败不影响已发布附件）
+    prog(92);
+    try{
+      const ref2=await gh('GET','/git/ref/heads/main',undefined,t);
+      const cm2=await gh('GET','/git/commits/'+ref2.object.sha,undefined,t);
+      const del=entries.map(e=>({path:e.path,mode:'100644',type:'blob',sha:null}));
+      const tr2=await gh('POST','/git/trees',{base_tree:cm2.tree.sha,tree:del},t);
+      const nc2=await gh('POST','/git/commits',{message:'pan: cleanup chunks',tree:tr2.sha,parents:[ref2.object.sha]},t);
+      await gh('PATCH','/git/refs/heads/main',{sha:nc2.sha},t);
+    }catch(e){}
+    prog(100);
     try{localStorage.removeItem(LKEY);localStorage.removeItem(CKEY);localStorage.removeItem(RKEY)}catch(e){}
     const fresh=await fetchRelAll().catch(()=>null);
     if(fresh){const g=buildRel(fresh);if(g){save(LKEY,g);showRel(g)}}
     else render(q.value);
-    bmsg(done?('发布成功：「'+f.name+'」已出现在下载列表'):('已提交云端合并，稍后刷新本页即可看到「'+f.name+'」'),done?'ok':'ok');
-    bfileEl.value='';bshow();
-  }catch(e){bmsg('失败：'+e.message,'err');bprog(0)}
+    msg(left.size?('已提交 '+jobs.length+' 个文件的云端合并，稍后刷新本页即可看到'):('发布成功！'+jobs.length+' 个文件各自独立 Release，已出现在下载列表'),'ok');
+    fileEl.value='';showFiles();
+  }catch(e){msg('失败：'+e.message,'err');prog(0)}
   btn.disabled=false;
 };
 </script>
