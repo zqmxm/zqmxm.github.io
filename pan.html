@@ -33,6 +33,8 @@ h1{font-size:1.9rem;letter-spacing:.02em}
 .dl{flex:none;color:#2d5f4e;text-decoration:none;font-size:.84rem;border:1px solid #cfe0d8;border-radius:6px;padding:.35rem .8rem;transition:.18s;white-space:nowrap}
 .dl:hover{background:#2d5f4e;color:#fff;border-color:#2d5f4e}
 .empty{color:#bbb;font-size:.88rem;padding:.6rem 0}
+.cap{font-size:.8rem;color:#8a8a8a;margin:-1.2rem 0 1.6rem;padding-left:.2rem}
+.cap b{color:#2d5f4e}
 .note{background:#fff;border:1px solid #ecece8;border-left:3px solid #2d5f4e;border-radius:6px;padding:.9rem 1.1rem;font-size:.84rem;color:#777;margin-top:1rem}
 .note b{color:#2d5f4e}
 footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
@@ -45,8 +47,9 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
 <p class="sub">公开文件与工具下载，点击即取，无需登录、无需密码。</p>
 
 <div class="upload">
-  <div class="txt"><b>上传压缩包 / 文件</b>拖进去即长期保存，列表会自动出现，访客免登录下载。仅你上传时需登录一次 GitHub。</div>
-  <a class="btn" href="https://github.com/zqmxm/zqmxm.github.io/upload/main/files" target="_blank">去上传</a>
+  <div class="txt"><b>上传压缩包 / 文件</b>拖进去即长期保存，列表自动出现，访客免登录下载。仅你上传时需登录一次 GitHub。</div>
+  <a class="btn" href="https://github.com/zqmxm/zqmxm.github.io/upload/main/files" target="_blank">小文件 ≤25 MiB</a>
+  <a class="btn ghost" href="https://github.com/zqmxm/omni-repo/releases/new" target="_blank">大文件 ≤2 GiB</a>
 </div>
 
 <input class="search" id="q" placeholder="搜索文件名或软件名…" autocomplete="off">
@@ -54,8 +57,10 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
 <div id="list"></div>
 <div id="own"></div>
 
-<div class="note"><b>关于下载</b>：所有「下载」按钮均为直链，点击后浏览器直接保存文件，不弹登录框。压缩包（.zip / .rar / .7z）会按类型自动归入「压缩包 / 源码包」分组；Windows 程序与安卓应用为可直接运行的安装包。</div>
-<div class="note"><b>关于上传</b>：网页是纯静态托管，不能接收文件流，所以上传走 GitHub 网页上传页（浏览器会记住你的登录）。单个文件网页上传上限 <b>25 MB</b>，命令行可到 100 MB；仓库建议控制在 1 GB 内。更大的文件建议仍走 GitHub Release 附件。</div>
+<div class="cap" id="cap">容量：读取中…</div>
+<div class="note"><b>关于下载</b>：所有「下载」按钮均为直链，点击后浏览器直接保存文件，不弹登录框。压缩包（.zip / .rar / .7z）自动归入「压缩包 / 源码包」分组；Windows 程序与安卓应用为可直接运行的安装包。</div>
+<div class="note"><b>单文件上限（已开到最大）</b>：网页上传 <b>25 MiB</b> → 命令行 git 推 <b>100 MiB</b>（硬上限）→ Release 附件 <b>2 GiB</b>。超过 100 MiB 的压缩包一律走「大文件 ≤2 GiB」按钮，发布后把链接发我加进列表即可；Git LFS 单文件同为 2 GiB，但不能用于 Pages 站点且需命令行，不走这条路。</div>
+<div class="note"><b>容量上限（已开到最大）</b>：这个盘没有配额开关，GitHub 对仓库只给建议值——建议 <b>&lt;1 GB</b>、强烈建议 <b>&lt;5 GB</b>，官方推荐最大磁盘占用 <b>10 GB</b>。下载区 114 个 Release 附件不占仓库容量，<b>总量与下载流量均不限</b>。所以实际可用空间 = 仓库区按 1~10 GB 用 + 大文件全丢 Release 无限量。</div>
 </main>
 <footer>zqm · 文件托管于 GitHub Releases 与本仓库 · 长期有效</footer>
 <script>
@@ -87,15 +92,36 @@ function render(kw){
 q.addEventListener('input',()=>render(q.value));
 render('');
 // 匿名读取本仓库 files/ 目录，自动把上传的压缩包加进列表
-fetch('https://api.github.com/repos/zqmxm/zqmxm.github.io/contents/files')
-  .then(r=>r.ok?r.json():[])
-  .then(arr=>{
-    if(!Array.isArray(arr))return;
-    OWN=arr.filter(x=>x.type==='file'&&x.name!=='.gitkeep').map(x=>({
-      n:x.name.replace(/\.[^.]+$/,''), f:x.name, s:size(x.size), u:x.download_url, t:''
-    }));
-    render(q.value);
-  }).catch(()=>{own.innerHTML='<div class="note">目录同步暂时不可用（GitHub 匿名接口每小时限 60 次），刷新页面重试即可。</div>';});
+const CKEY='pan_files_v1', RKEY='pan_repo_v1', TTL=30*60*1000;
+function cached(k){try{const v=JSON.parse(localStorage.getItem(k));if(v&&Date.now()-v.t<TTL)return v.d}catch(e){}return null}
+function save(k,d){try{localStorage.setItem(k,JSON.stringify({t:Date.now(),d:d}))}catch(e){}}
+function showRepo(d){
+  if(!d||typeof d.size!=='number')return;
+  const kb=d.size, mb=(kb/1024).toFixed(2);
+  document.getElementById('cap').innerHTML='仓库已用 <b>'+mb+' MB</b> ／ 建议 1 GB（约 '+(kb/1048576*100).toFixed(2)+'%）· 大文件走 Release 不计入';
+}
+function showOwn(arr){
+  if(!Array.isArray(arr))return;
+  OWN=arr.filter(x=>x.type==='file'&&x.name!=='.gitkeep').map(x=>({
+    n:x.name.replace(/\.[^.]+$/,''), f:x.name, s:size(x.size), u:x.download_url, t:''
+  }));
+  render(q.value);
+}
+const cOwn=cached(CKEY), cRepo=cached(RKEY);
+if(cOwn)showOwn(cOwn); if(cRepo)showRepo(cRepo);
+// 匿名接口每小时 60 次，缓存 30 分钟避免重复消耗
+if(!cOwn||!cRepo){
+  Promise.all([
+    cOwn?Promise.resolve(null):fetch('https://api.github.com/repos/zqmxm/zqmxm.github.io/contents/files').then(r=>r.ok?r.json():null),
+    cRepo?Promise.resolve(null):fetch('https://api.github.com/repos/zqmxm/zqmxm.github.io').then(r=>r.ok?r.json():null)
+  ]).then(([a,b])=>{
+    if(a){save(CKEY,a);showOwn(a)}
+    if(b){save(RKEY,{size:b.size});showRepo({size:b.size})}
+  }).catch(()=>{
+    if(!cOwn)own.innerHTML='<div class="note">目录同步暂时不可用（GitHub 匿名接口每小时 60 次），刷新页面重试即可；已缓存内容仍可正常下载。</div>';
+    document.getElementById('cap').textContent='容量：本次读取受限，刷新可重试';
+  });
+}
 </script>
 </body>
 </html>
