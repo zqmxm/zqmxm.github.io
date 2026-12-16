@@ -1,0 +1,41 @@
+name: pan-bigfile
+on:
+  workflow_dispatch:
+    inputs:
+      prefix:
+        description: 'chunk prefix'
+        required: true
+      filename:
+        description: 'target filename'
+        required: true
+      tag:
+        description: 'release tag'
+        required: true
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Merge chunks, publish release, cleanup
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IN_PREFIX: ${{ inputs.prefix }}
+          IN_FILENAME: ${{ inputs.filename }}
+          IN_TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          D="files/_chunks/$IN_PREFIX"
+          test -d "$D"
+          cat "$D"/part_* > "$IN_FILENAME"
+          ls -lh "$IN_FILENAME"
+          gh release create "$IN_TAG" "$IN_FILENAME" \
+            --title "$IN_FILENAME" \
+            --notes "由网盘站内上传（大文件通道）" || true
+          rm -rf "$D" "$IN_FILENAME"
+          git config user.name "pan-bot"
+          git config user.email "pan-bot@users.noreply.github.com"
+          git add -A
+          git diff --cached --quiet || git commit -m "pan: cleanup chunks $IN_PREFIX"
+          git push || true
