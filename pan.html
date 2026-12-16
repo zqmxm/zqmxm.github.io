@@ -37,19 +37,48 @@ h1{font-size:1.9rem;letter-spacing:.02em}
 .cap b{color:#2d5f4e}
 .note{background:#fff;border:1px solid #ecece8;border-left:3px solid #2d5f4e;border-radius:6px;padding:.9rem 1.1rem;font-size:.84rem;color:#777;margin-top:1rem}
 .note b{color:#2d5f4e}
+.panel{display:none;background:#fff;border:1px solid #d8e7de;border-radius:10px;padding:1.3rem;margin-bottom:1.8rem}
+.panel.on{display:block}
+.panel h3{font-size:1rem;color:#2d5f4e;margin-bottom:.8rem}
+.panel label{display:block;font-size:.84rem;color:#666;margin:.8rem 0 .35rem}
+.panel input[type=password]{width:100%;padding:.7rem .9rem;border:1px solid #e0e0e0;border-radius:6px;font-size:.9rem;outline:none}
+.panel input[type=password]:focus{border-color:#2d5f4e}
+.drop{border:2px dashed #cfe0d8;border-radius:8px;padding:1.6rem 1rem;text-align:center;color:#667e74;font-size:.88rem;margin-top:.9rem;cursor:pointer;transition:.18s;background:#fafcfb}
+.drop:hover,.drop.hot{border-color:#2d5f4e;background:#eef4f0}
+.drop b{display:block;color:#2d5f4e;font-size:.95rem;margin-bottom:.25rem}
+.pbar{height:6px;background:#eef0ee;border-radius:4px;overflow:hidden;margin-top:.9rem;display:none}
+.pbar i{display:block;height:100%;background:#2d5f4e;width:0;transition:width .3s}
+.stat{font-size:.84rem;color:#666;margin-top:.8rem;min-height:1.2rem}
+.stat.ok{color:#2d5f4e}.stat.err{color:#b4442e}
+.row{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin-top:.9rem}
+.chk{font-size:.82rem;color:#777;display:flex;align-items:center;gap:.35rem}
+.mini{font-size:.78rem;color:#999;margin-top:.7rem;line-height:1.6}
 footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
 </style>
 </head>
 <body>
-<header><a href="./">← 返回主页</a><a href="https://github.com/zqmxm/zqmxm.github.io/upload/main/files" target="_blank">＋ 上传文件</a></header>
+<header><a href="./">← 返回主页</a><a href="#" id="upToggle">＋ 上传文件</a></header>
 <main>
 <h1>网盘</h1>
 <p class="sub">公开文件与工具下载，点击即取，无需登录、无需密码。</p>
 
 <div class="upload">
-  <div class="txt"><b>上传压缩包 / 文件</b>拖进去即长期保存，列表自动出现，访客免登录下载。仅你上传时需登录一次 GitHub。</div>
-  <a class="btn" href="https://github.com/zqmxm/zqmxm.github.io/upload/main/files" target="_blank">小文件 ≤25 MiB</a>
-  <a class="btn ghost" href="https://github.com/zqmxm/omni-repo/releases/new" target="_blank">大文件 ≤2 GiB</a>
+  <div class="txt"><b>上传压缩包 / 文件</b>在本页直接选文件、直接传，不跳 GitHub；列表自动出现，访客免登录下载。</div>
+  <button class="btn" id="upOpen">＋ 选择文件上传</button>
+</div>
+
+<div class="panel" id="panel">
+  <h3>站内上传</h3>
+  <label>上传凭据（GitHub 令牌，只保存在你本机浏览器，不写进网站代码）</label>
+  <input type="password" id="tok" placeholder="ghp_…" autocomplete="off">
+  <div class="row"><label class="chk"><input type="checkbox" id="rem"> 记住令牌，以后不用再填</label></div>
+  <label>选择文件（可多选，压缩包 / 任意格式，单个 ≤100 MiB）</label>
+  <div class="drop" id="drop"><b>点击选择，或把文件拖到这里</b><span id="fname">尚未选择文件</span></div>
+  <input type="file" id="file" multiple style="display:none">
+  <div class="pbar" id="pbar"><i id="pin"></i></div>
+  <div class="row"><button class="btn" id="go">开始上传</button><button class="btn ghost" id="clr">清除已存令牌</button></div>
+  <div class="stat" id="stat"></div>
+  <div class="mini">首次需填入一次有 repo 写权限的令牌并勾选记住，之后点上传就只在本页完成。不要在公用设备上勾选「记住」。超过 100 MiB 的单个文件请走 <a href="https://github.com/zqmxm/omni-repo/releases/new" target="_blank">Release 大文件通道（≤2 GiB）</a>，发布后把链接发我加进列表。</div>
 </div>
 
 <input class="search" id="q" placeholder="搜索文件名或软件名…" autocomplete="off">
@@ -59,7 +88,7 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
 
 <div class="cap" id="cap">容量：读取中…</div>
 <div class="note"><b>关于下载</b>：所有「下载」按钮均为直链，点击后浏览器直接保存文件，不弹登录框。压缩包（.zip / .rar / .7z）自动归入「压缩包 / 源码包」分组；Windows 程序与安卓应用为可直接运行的安装包。</div>
-<div class="note"><b>单文件上限（已开到最大）</b>：网页上传 <b>25 MiB</b> → 命令行 git 推 <b>100 MiB</b>（硬上限）→ Release 附件 <b>2 GiB</b>。超过 100 MiB 的压缩包一律走「大文件 ≤2 GiB」按钮，发布后把链接发我加进列表即可；Git LFS 单文件同为 2 GiB，但不能用于 Pages 站点且需命令行，不走这条路。</div>
+<div class="note"><b>单文件上限</b>：本页站内直传 <b>100 MiB</b>（GitHub 仓库单文件硬上限，已比网页版 25 MiB 大）→ Release 附件 <b>2 GiB</b>。超过 100 MiB 走面板里的「Release 大文件通道」；Git LFS 单文件同为 2 GiB，但不能用于 Pages 站点且需命令行，不走这条路。</div>
 <div class="note"><b>容量上限（已开到最大）</b>：这个盘没有配额开关，GitHub 对仓库只给建议值——建议 <b>&lt;1 GB</b>、强烈建议 <b>&lt;5 GB</b>，官方推荐最大磁盘占用 <b>10 GB</b>。下载区 114 个 Release 附件不占仓库容量，<b>总量与下载流量均不限</b>。所以实际可用空间 = 仓库区按 1~10 GB 用 + 大文件全丢 Release 无限量。</div>
 </main>
 <footer>zqm · 文件托管于 GitHub Releases 与本仓库 · 长期有效</footer>
@@ -122,6 +151,79 @@ if(!cOwn||!cRepo){
     document.getElementById('cap').textContent='容量：本次读取受限，刷新可重试';
   });
 }
+
+/* ===== 站内上传：令牌仅存本机，不写入仓库源码 ===== */
+const REPO_API='https://api.github.com/repos/zqmxm/zqmxm.github.io';
+const RAW='https://raw.githubusercontent.com/zqmxm/zqmxm.github.io/main/files/';
+const MAX=100*1024*1024;
+const panel=document.getElementById('panel'), fileEl=document.getElementById('file');
+const tok=document.getElementById('tok'), rem=document.getElementById('rem');
+const stat=document.getElementById('stat'), pbar=document.getElementById('pbar'), pin=document.getElementById('pin');
+const TKEY='pan_upload_token';
+try{const t=localStorage.getItem(TKEY);if(t){tok.value=t;rem.checked=true}}catch(e){}
+function msg(t,cls){stat.textContent=t;stat.className='stat'+(cls?' '+cls:'')}
+function prog(p){pbar.style.display='block';pin.style.width=p+'%'}
+function toggle(){panel.classList.toggle('on');if(panel.classList.contains('on'))panel.scrollIntoView({behavior:'smooth',block:'nearest'})}
+document.getElementById('upToggle').onclick=e=>{e.preventDefault();toggle()};
+document.getElementById('upOpen').onclick=toggle;
+tok.addEventListener('change',()=>{if(rem.checked){try{localStorage.setItem(TKEY,tok.value.trim())}catch(e){}}});
+rem.addEventListener('change',()=>{try{rem.checked?localStorage.setItem(TKEY,tok.value.trim()):localStorage.removeItem(TKEY)}catch(e){}});
+document.getElementById('clr').onclick=()=>{try{localStorage.removeItem(TKEY)}catch(e){}tok.value='';rem.checked=false;msg('已清除本机保存的令牌','ok')};
+document.getElementById('drop').onclick=()=>fileEl.click();
+const drop=document.getElementById('drop');
+['dragenter','dragover'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('hot')}));
+['dragleave','drop'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('hot')}));
+drop.addEventListener('drop',e=>{if(e.dataTransfer.files.length)fileEl.files=e.dataTransfer.files;showFiles()});
+fileEl.addEventListener('change',showFiles);
+function showFiles(){const f=fileEl.files;document.getElementById('fname').textContent=f.length?(f.length+' 个文件：'+Array.from(f).slice(0,4).map(x=>x.name).join('、')+(f.length>4?' …':'')):'尚未选择文件'}
+function b64(file){return new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result.split(',')[1]);r.onerror=rej;r.readAsDataURL(file)})}
+async function gh(method,path,body,t){
+  const h={'Accept':'application/vnd.github+json','Authorization':'Bearer '+t};
+  if(body!==undefined)h['Content-Type']='application/json';
+  const r=await fetch(REPO_API+path,{method,headers:h,body:body===undefined?undefined:JSON.stringify(body)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.message||('HTTP '+r.status));
+  return d;
+}
+document.getElementById('go').onclick=async()=>{
+  const t=tok.value.trim(), fs=Array.from(fileEl.files||[]);
+  if(!t)return msg('请先填入 GitHub 令牌','err');
+  if(!fs.length)return msg('请先选择文件','err');
+  for(const f of fs)if(f.size>MAX)return msg('「'+f.name+'」超过 100 MiB，请走 Release 大文件通道','err');
+  if(rem.checked){try{localStorage.setItem(TKEY,t)}catch(e){}}
+  const btn=document.getElementById('go');btn.disabled=true;
+  try{
+    msg('读取文件中…');prog(5);
+    const contents=[];for(let i=0;i<fs.length;i++){contents.push(await b64(fs[i]));prog(5+Math.round((i+1)/fs.length*25))}
+    msg('连接仓库…');prog(32);
+    const ref=await gh('GET','/git/ref/heads/main',undefined,t);
+    const commit=await gh('GET','/git/commits/'+ref.object.sha,undefined,t);
+    const treeSha=commit.tree.sha;
+    msg('上传文件内容…');prog(45);
+    const entries=[];
+    for(let i=0;i<fs.length;i++){
+      const b=await gh('POST','/git/blobs',{content:contents[i],encoding:'base64'},t);
+      entries.push({path:'files/'+fs[i].name,mode:'100644',type:'blob',sha:b.sha});
+      prog(45+Math.round((i+1)/fs.length*30));
+    }
+    msg('写入仓库…');prog(80);
+    const tree=await gh('POST','/git/trees',{base_tree:treeSha,tree:entries},t);
+    const nc=await gh('POST','/git/commits',{message:'pan: 站内上传 '+fs.length+' 个文件',tree:tree.sha,parents:[ref.object.sha]},t);
+    await gh('PATCH','/git/refs/heads/main',{sha:nc.sha},t);
+    prog(100);
+    fs.forEach(f=>{
+      const name=f.name, url=RAW+encodeURIComponent(name);
+      const i=OWN.findIndex(x=>x.f===name);
+      const o={n:name.replace(/\.[^.]+$/,''),f:name,s:size(f.size),u:url,t:''};
+      if(i>=0)OWN[i]=o;else OWN.push(o);
+    });
+    try{localStorage.removeItem(CKEY);localStorage.removeItem(RKEY)}catch(e){}
+    render(q.value);
+    msg('上传成功！'+fs.length+' 个文件已加入列表，可直接下载（全网同步约 1 分钟）','ok');
+    fileEl.value='';showFiles();
+  }catch(e){msg('上传失败：'+e.message,'err');prog(0)}
+  btn.disabled=false;
+};
 </script>
 </body>
 </html>
