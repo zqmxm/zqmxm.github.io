@@ -72,7 +72,7 @@ function row(i,fromOwn){
 function render(kw){
   kw=(kw||'').trim().toLowerCase(); let total=0, shown=0, out='';
   const groups=DATA.map(g=>({title:g.title,items:g.items}));
-  if(OWN.length) groups.push({title:'我上传的文件',items:OWN});
+  if(OWN.length) groups.unshift({title:'我上传的文件',items:OWN});
   groups.forEach(g=>{
     const its=g.items.filter(i=>!kw||(i.n+i.f).toLowerCase().includes(kw));
     total+=g.items.length; shown+=its.length;
@@ -95,7 +95,7 @@ fetch('https://api.github.com/repos/zqmxm/zqmxm.github.io/contents/files')
       n:x.name.replace(/\.[^.]+$/,''), f:x.name, s:size(x.size), u:x.download_url, t:''
     }));
     render(q.value);
-  }).catch(()=>{});
+  }).catch(()=>{own.innerHTML='<div class="note">目录同步暂时不可用（GitHub 匿名接口每小时限 60 次），刷新页面重试即可。</div>';});
 </script>
 </body>
 </html>
