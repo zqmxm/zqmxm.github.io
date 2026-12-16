@@ -87,7 +87,7 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
 <div id="own"></div>
 
 <div class="cap" id="cap">容量：读取中…</div>
-<div class="note"><b>自动同步</b>：本页会自动读取 <code>omni-repo</code> 的 Release 附件，你在 GitHub 新上传 exe / apk / 压缩包后，<b>刷新本页即自动出现</b>（数据缓存 30 分钟）。站内上传的文件也会自动加入列表。</div>
+<div class="note"><b>自动同步</b>：本页会自动读取 <code>omni-repo</code> 的 Release 附件，你发布到 <b>Release 附件</b>的 exe / apk / 压缩包后，<b>刷新本页即自动出现</b>（数据缓存 30 分钟）。站内上传的文件也会自动加入列表。</div>
 <div class="note"><b>关于下载</b>：所有「下载」按钮均为直链，点击后浏览器直接保存文件，不弹登录框。压缩包（.zip / .rar / .7z）自动归入「压缩包 / 源码包」分组；Windows 程序与安卓应用为可直接运行的安装包。</div>
 <div class="note"><b>单文件上限</b>：本页站内直传 <b>100 MiB</b>（GitHub 仓库单文件硬上限，已比网页版 25 MiB 大）→ Release 附件 <b>2 GiB</b>。超过 100 MiB 走面板里的「Release 大文件通道」；Git LFS 单文件同为 2 GiB，但不能用于 Pages 站点且需命令行，不走这条路。</div>
 <div class="note"><b>容量上限（已开到最大）</b>：这个盘没有配额开关，GitHub 对仓库只给建议值——建议 <b>&lt;1 GB</b>、强烈建议 <b>&lt;5 GB</b>，官方推荐最大磁盘占用 <b>10 GB</b>。下载区 Release 附件不占仓库容量，<b>总量与下载流量均不限</b>。所以实际可用空间 = 仓库区按 1~10 GB 用 + 大文件全丢 Release 无限量。</div>
@@ -123,7 +123,16 @@ q.addEventListener('input',()=>render(q.value));
 render('');
 // 匿名读取本仓库 files/ 目录，自动把上传的压缩包加进列表
 const CKEY='pan_files_v1', RKEY='pan_repo_v1', LKEY='pan_rel_v1', TTL=30*60*1000;
-const REL_API='https://api.github.com/repos/zqmxm/omni-repo/releases?per_page=100';
+const REL_API='https://api.github.com/repos/zqmxm/omni-repo/releases?per_page=100&page=';
+async function fetchRelAll(){
+  let all=[], p=1;
+  while(p<=5){
+    const r=await fetch(REL_API+p); if(!r.ok)break;
+    const d=await r.json(); if(!Array.isArray(d)||!d.length)break;
+    all=all.concat(d); if(d.length<100)break; p++;
+  }
+  return all.length?all:null;
+}
 const BAD=['untagged-24828356a6f065e0db7f'];  // 已知失效附件，不进列表
 const ARCH=['.zip','.rar','.7z','.tar.gz','.tgz','.tar'], MISC=['.txt','.md','.json','.sha256'];
 const ends=(f,a)=>a.some(x=>f.endsWith(x));
@@ -167,7 +176,7 @@ if(!cOwn||!cRepo||!cRel){
   Promise.all([
     cOwn?Promise.resolve(null):fetch('https://api.github.com/repos/zqmxm/zqmxm.github.io/contents/files').then(r=>r.ok?r.json():null),
     cRepo?Promise.resolve(null):fetch('https://api.github.com/repos/zqmxm/zqmxm.github.io').then(r=>r.ok?r.json():null),
-    cRel?Promise.resolve(null):fetch(REL_API).then(r=>r.ok?r.json():null)
+    cRel?Promise.resolve(null):fetchRelAll()
   ]).then(([a,b,c])=>{
     if(a){save(CKEY,a);showOwn(a)}
     if(b){save(RKEY,{size:b.size});showRepo({size:b.size})}
