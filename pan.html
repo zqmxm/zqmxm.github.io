@@ -102,7 +102,7 @@ function size(s){if(s>=1073741824)return (s/1073741824).toFixed(2)+' GB';if(s>=1
 function row(i,fromOwn){
   const ext=(i.f.split('.').pop()||'FILE').toUpperCase().slice(0,4);
   const sub=fromOwn?(i.f+' · '+i.s):(i.f+' · '+i.s+' · '+i.t);
-  return '<div class="item"><div class="ico">'+esc(ext)+'</div><div class="info"><b>'+esc(i.n)+'</b><small>'+esc(sub)+'</small></div><a class="dl" href="'+esc(i.u)+'" download="'+esc(i.f)+'">下载</a></div>';
+  return '<div class="item"><div class="ico">'+esc(ext)+'</div><div class="info"><b>'+esc(i.n)+'</b><small>'+esc(sub)+'</small></div><a class="dl" href="'+esc(i.u)+'" download="'+esc((i.n&&i.n.indexOf('.')>0)?i.n:i.f)+'">下载</a></div>';
 }
 function render(kw){
   kw=(kw||'').trim().toLowerCase(); let total=0, shown=0, out='';
