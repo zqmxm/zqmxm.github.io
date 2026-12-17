@@ -102,7 +102,10 @@ function size(s){if(s>=1073741824)return (s/1073741824).toFixed(2)+' GB';if(s>=1
 function row(i,fromOwn){
   const ext=(i.f.split('.').pop()||'FILE').toUpperCase().slice(0,4);
   const sub=fromOwn?(i.f+' · '+i.s):(i.f+' · '+i.s+' · '+i.t);
-  return '<div class="item"><div class="ico">'+esc(ext)+'</div><div class="info"><b>'+esc(i.n)+'</b><small>'+esc(sub)+'</small></div><a class="dl" href="'+esc(i.u)+'" download="'+esc((i.n&&i.n.indexOf('.')>0)?i.n:i.f)+'">下载</a></div>';
+  const nm=(i.n&&i.n.indexOf('.')>0)?i.n:i.f;
+  const fast=i.fast?'<a class="dl fast" href="#" data-fast="'+esc(i.u)+'" data-name="'+esc(nm)+'">⚡ 加速下载</a>':'';
+  const alt=i.alt?'<a class="dl alt" href="'+esc(i.alt)+'" target="_blank" rel="noopener">备用</a>':'';
+  return '<div class="item"><div class="ico">'+esc(ext)+'</div><div class="info"><b>'+esc(i.n)+'</b><small>'+esc(sub)+'</small></div>'+fast+'<a class="dl" href="'+esc(i.u)+'" download="'+esc(nm)+'">下载</a>'+alt+'</div>';
 }
 function render(kw){
   kw=(kw||'').trim().toLowerCase(); let total=0, shown=0, out='';
@@ -120,6 +123,47 @@ function render(kw){
   meta.textContent=kw?('找到 '+shown+' / '+total+' 个文件'):('共 '+total+' 个文件，可直接下载');
 }
 q.addEventListener('input',()=>render(q.value));
+/* ===== 加速下载：同源 CDN 支持 Range，多段并发拉取后合并保存 ===== */
+async function fastDl(u,nm,btn){
+  const old=btn.textContent; btn.textContent='测速中…';
+  try{
+    const h=await fetch(u,{method:'HEAD'});
+    const len=Number(h.headers.get('content-length')||0);
+    if(!len||!/bytes/i.test(h.headers.get('accept-ranges')||''))throw 0;
+    const N=len>4*1024*1024?6:3, step=Math.ceil(len/N), parts=new Array(N);
+    let done=0;
+    btn.textContent='0%';
+    await Promise.all(parts.map((_,k)=>(async()=>{
+      const a=k*step,b=Math.min(len-1,(k+1)*step-1);
+      if(a>b){parts[k]=new Uint8Array(0);return}
+      for(let t=0;t<3;t++){
+        try{
+          const r=await fetch(u,{headers:{Range:'bytes='+a+'-'+b}});
+          if(!r.ok)throw 0;
+          parts[k]=new Uint8Array(await r.arrayBuffer());
+          done++; btn.textContent=Math.round(done/N*100)+'%';
+          return;
+        }catch(e){if(t===2)throw e;await new Promise(z=>setTimeout(z,600))}
+      }
+    })()));
+    const buf=new Uint8Array(len); let off=0;
+    parts.forEach(p=>{buf.set(p,off);off+=p.length});
+    const url=URL.createObjectURL(new Blob([buf]));
+    const a=document.createElement('a'); a.href=url; a.download=nm||'download';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+    btn.textContent=old;
+  }catch(e){
+    btn.textContent=old;
+    document.getElementById('meta').textContent='加速下载不可用，请点旁边「下载」或「备用」';
+    window.open(u,'_blank','noopener');
+  }
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-fast]'); if(!b)return;
+  e.preventDefault(); fastDl(b.dataset.fast,b.dataset.name,b);
+});
+
 render('');
 // 匿名读取本仓库 files/ 目录，自动把上传的压缩包加进列表
 const CKEY='pan_files_v1', RKEY='pan_repo_v1', LKEY='pan_rel_v2', TTL=30*60*1000;
@@ -170,8 +214,7 @@ function showRel(o){
   if(!o)return;
   if(o.groups&&o.groups.length)DATA=o.groups;
   if(Array.isArray(o.mine)){
-    const have=new Set(o.mine.map(i=>i.u));
-    OWN=o.mine.concat(OWN.filter(i=>!have.has(i.u)));
+    OWN=mergeOwn(OWN,o.mine);
   }
   render(q.value);
 }
@@ -182,13 +225,33 @@ function showRepo(d){
   const kb=d.size, mb=(kb/1024).toFixed(2);
   document.getElementById('cap').innerHTML='仓库已用 <b>'+mb+' MB</b> ／ 建议 1 GB（约 '+(kb/1048576*100).toFixed(2)+'%）· 文件均存于 Release，不计入';
 }
+let LOCAL=new Map();   // 本域 CDN 副本 name -> item
+const FAST_MAX=50*1024*1024;
 function showOwn(arr){
   if(!Array.isArray(arr))return;
-  OWN=arr.filter(x=>x.type==='file'&&x.name!=='.gitkeep').map(x=>({
-    n:x.name.replace(/\.[^.]+$/,''), f:x.name, s:size(x.size),
-    u:'./files/'+encodeURIComponent(x.name), t:''
-  }));
+  LOCAL=new Map();
+  const items=arr.filter(x=>x.type==='file'&&x.name!=='.gitkeep').map(x=>{
+    const it={n:x.name, f:x.name, s:size(x.size),
+              u:'./files/'+encodeURIComponent(x.name), t:'', fast:x.size<=FAST_MAX};
+    LOCAL.set(x.name,it); return it;
+  });
+  OWN=mergeOwn(items,OWN);
   render(q.value);
+}
+function mergeOwn(a,b){
+  const out=[], byName=new Map();
+  const key=i=>((i.n&&i.n.indexOf('.')>0)?i.n:i.f)||'';
+  a.concat(b).forEach(i=>{
+    const k=key(i), prev=byName.get(k);
+    if(prev){
+      if(!prev.alt&&i.u!==prev.u)prev.alt=i.u;   // Release 直链作备用
+      return;
+    }
+    const loc=LOCAL.get(i.f)||LOCAL.get(i.n)||LOCAL.get(k);
+    const it=loc?Object.assign({},i,{u:loc.u,alt:(i.u!==loc.u?i.u:''),fast:loc.fast}):Object.assign({},i);
+    byName.set(k,it); out.push(it);
+  });
+  return out;
 }
 const cOwn=cached(CKEY), cRepo=cached(RKEY), cRel=cached(LKEY);
 if(cOwn)showOwn(cOwn); if(cRepo)showRepo(cRepo); if(cRel)showRel(cRel);
