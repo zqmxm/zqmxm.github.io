@@ -60,7 +60,7 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
 <header><a href="./">← 返回主页</a><a href="#" id="upToggle">＋ 上传文件</a></header>
 <main>
 <h1>网盘</h1>
-<p class="sub">公开文件与工具下载，点击即取，无需登录、无需密码。</p>
+<p class="sub">公开文件与工具下载，点击即取，无需登录、无需密码。照片已拆成单张，可<a href="./photos.html">在线看</a>，不用解压。</p>
 
 <div class="upload">
   <div class="txt"><b>上传文件</b>所有文件自动发布成独立 Release，列表自动出现，访客免登录下载。单个 ≤2 GiB。</div>
@@ -101,13 +101,14 @@ function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','
 function size(s){if(s>=1073741824)return (s/1073741824).toFixed(2)+' GB';if(s>=1048576)return (s/1048576).toFixed(1)+' MB';return Math.round(s/1024)+' KB'}
 function row(i,fromOwn){
   const ext=(i.f.split('.').pop()||'FILE').toUpperCase().slice(0,4);
-  const sub=fromOwn?(i.f+' · '+i.s):(i.f+' · '+i.s+' · '+i.t);
+  const sub=fromOwn?(i.f+' · 应有 '+i.s):(i.f+' · 应有 '+i.s+' · '+i.t);
   const nm=(i.n&&i.n.indexOf('.')>0)?i.n:i.f;
   const fast=i.fast?'<a class="dl fast" href="#" data-fast="'+esc(i.u)+'" data-name="'+esc(nm)+'">⚡ 测速加速</a>':'';
   const raw=i.raw?'<a class="dl alt" href="'+esc(i.raw)+'" target="_blank" rel="noopener">线路2</a>':'';
   const jsd=i.jsd?'<a class="dl alt" href="'+esc(i.jsd)+'" target="_blank" rel="noopener">线路3</a>':'';
   const alt=i.alt?'<a class="dl alt" href="'+esc(i.alt)+'" target="_blank" rel="noopener">备用</a>':'';
-  return '<div class="item"><div class="ico">'+esc(ext)+'</div><div class="info"><b>'+esc(i.n)+'</b><small>'+esc(sub)+'</small></div>'+fast+'<a class="dl" href="'+esc(i.u)+'" download="'+esc(nm)+'">下载</a>'+raw+jsd+alt+'</div>';
+  const view=/照片|水印/.test(i.n)?'<a class="dl alt" href="./photos.html">在线看</a>':'';
+  return '<div class="item"><div class="ico">'+esc(ext)+'</div><div class="info"><b>'+esc(i.n)+'</b><small>'+esc(sub)+'</small></div>'+fast+'<a class="dl" href="'+esc(i.u)+'" download="'+esc(nm)+'">下载</a>'+view+raw+jsd+alt+'</div>';
 }
 function render(kw){
   kw=(kw||'').trim().toLowerCase(); let total=0, shown=0, out='';
@@ -219,6 +220,17 @@ async function fastDl(u,nm,btn){
     for(const p of parts){buf.set(p,off);off+=p.length}
     if(off!==len)throw new Error('length-mismatch');
     if(buf[0]===0&&buf[1]===0&&buf[2]===0&&buf[3]===0)throw new Error('empty-content');
+    // 完整性硬校验：zip 必须有中央目录结束记录 PK\x05\x06，JPEG 必须以 ff d8 开头、ff d9 结尾
+    // 不完整/被截断的文件绝不保存，避免手机把半成品当成品打开报「操作异常」
+    const ext=(nm||'').split('.').pop().toLowerCase();
+    if(ext==='zip'||ext==='rar'||ext==='7z'){
+      let eocd=false;
+      for(let i=len-22;i>=Math.max(0,len-65558)&&i>=0;i--){
+        if(buf[i]===0x50&&buf[i+1]===0x4b&&buf[i+2]===0x05&&buf[i+3]===0x06){eocd=true;break}
+      }
+      if(!eocd)throw new Error('zip-incomplete');
+    }
+    if(['jpg','jpeg'].includes(ext)&&(buf[0]!==0xff||buf[1]!==0xd8||buf[len-2]!==0xff||buf[len-1]!==0xd9))throw new Error('jpg-incomplete');
     const secs=(performance.now()-t0)/1000;
     save(buf); btn.textContent='已完成 ✓';
     try{
@@ -232,7 +244,9 @@ async function fastDl(u,nm,btn){
     btn.textContent=old;
     const a=document.createElement('a'); a.href=u; a.download=nm||'download';
     document.body.appendChild(a); a.click(); a.remove();
-    document.getElementById('meta').textContent='加速线路不可用，已切换浏览器原生下载；也可点「线路2」「线路3」或「备用」';
+    document.getElementById('meta').textContent=(String(e&&e.message||'').includes('incomplete'))
+      ?'文件未下载完整，已阻止保存损坏文件。请重试，或到「照片」页逐张查看 / 换条线路'
+      :'加速线路不可用，已切换浏览器原生下载；也可点「线路2」「线路3」或「备用」';
   }
 }
 
