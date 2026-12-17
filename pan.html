@@ -105,8 +105,9 @@ function row(i,fromOwn){
   const nm=(i.n&&i.n.indexOf('.')>0)?i.n:i.f;
   const fast=i.fast?'<a class="dl fast" href="#" data-fast="'+esc(i.u)+'" data-name="'+esc(nm)+'">⚡ 测速加速</a>':'';
   const raw=i.raw?'<a class="dl alt" href="'+esc(i.raw)+'" target="_blank" rel="noopener">线路2</a>':'';
+  const jsd=i.jsd?'<a class="dl alt" href="'+esc(i.jsd)+'" target="_blank" rel="noopener">线路3</a>':'';
   const alt=i.alt?'<a class="dl alt" href="'+esc(i.alt)+'" target="_blank" rel="noopener">备用</a>':'';
-  return '<div class="item"><div class="ico">'+esc(ext)+'</div><div class="info"><b>'+esc(i.n)+'</b><small>'+esc(sub)+'</small></div>'+fast+'<a class="dl" href="'+esc(i.u)+'" download="'+esc(nm)+'">下载</a>'+raw+alt+'</div>';
+  return '<div class="item"><div class="ico">'+esc(ext)+'</div><div class="info"><b>'+esc(i.n)+'</b><small>'+esc(sub)+'</small></div>'+fast+'<a class="dl" href="'+esc(i.u)+'" download="'+esc(nm)+'">下载</a>'+raw+jsd+alt+'</div>';
 }
 function render(kw){
   kw=(kw||'').trim().toLowerCase(); let total=0, shown=0, out='';
@@ -126,10 +127,13 @@ function render(kw){
 q.addEventListener('input',()=>render(q.value));
 /* ===== 加速下载：多 host 独立 TCP 连接 + 自动测速加权分段 ===== */
 function hostsOf(u){
-  const nm=(u||'').split('/').pop()||'download';
+  const nm=(u||'').split('/').pop()||'download', R='zqmxm/zqmxm.github.io@main/files/';
   return [u,
     'https://raw.githubusercontent.com/zqmxm/zqmxm.github.io/main/files/'+nm,
-    'https://cdn.jsdelivr.net/gh/zqmxm/zqmxm.github.io@main/files/'+nm];
+    'https://cdn.jsdelivr.net/gh/'+R+nm,
+    'https://gcore.jsdelivr.net/gh/'+R+nm,
+    'https://fastly.jsdelivr.net/gh/'+R+nm,
+    'https://testingcf.jsdelivr.net/gh/'+R+nm];
 }
 async function probe(u){
   const t=performance.now(), c=new AbortController(), tm=setTimeout(()=>c.abort(),5000);
@@ -159,16 +163,28 @@ async function fastDl(u,nm,btn){
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   };
+  // 已成功下载过的文件直接取本机缓存，0 流量
+  try{
+    if(window.caches){const hit=await (await caches.open('pan-dl-v1')).match(u);if(hit){
+      const b=await hit.arrayBuffer();
+      if(b.byteLength){save(new Uint8Array(b));btn.textContent='已完成 ✓';
+        document.getElementById('meta').textContent='命中本机缓存，未走网络';return}
+    }}
+  }catch(e){}
   btn.textContent='测速中…';
   try{
     const cands=hostsOf(u);
     const probed=await Promise.all(cands.map(probe));
-    const good=probed.filter(Boolean).sort((x,y)=>x.ms-y.ms);
-    if(!good.length)throw new Error('no-host');
-    const len=good.find(g=>g.total>0)?.total || Number((await fetch(u,{method:'HEAD'})).headers.get('content-length')||0);
+    const alive=probed.filter(Boolean).sort((x,y)=>x.ms-y.ms);
+    if(!alive.length)throw new Error('no-host');
+    // 比最快线路慢 4 倍以上的不分配分段，只留作失败兜底，避免长尾拖住整批
+    const good=alive.filter(g=>g.ms<=alive[0].ms*4);
+    if(!good.length)throw new Error('no-fast-host');
+    const len=alive.find(g=>g.total>0)?.total || Number((await fetch(u,{method:'HEAD'})).headers.get('content-length')||0);
     if(!len)throw new Error('no-length');
-    const N=len>4*1024*1024?12:4, step=Math.ceil(len/N), assign=allocate(good,N);
-    const others=good.map(g=>g.u);
+    const N=len>4*1024*1024?Math.min(24,Math.max(12,good.length*5)):Math.max(4,good.length*2);
+    const step=Math.ceil(len/N), assign=allocate(good,N);
+    const others=alive.map(g=>g.u);
     btn.textContent='0%';
     const parts=new Array(N); let done=0;
     await Promise.all(Array.from({length:N},(_,k)=>(async()=>{
@@ -194,7 +210,10 @@ async function fastDl(u,nm,btn){
     if(off!==len)throw new Error('length-mismatch');
     if(buf[0]===0&&buf[1]===0&&buf[2]===0&&buf[3]===0)throw new Error('empty-content');
     save(buf); btn.textContent='已完成 ✓';
-    try{document.getElementById('meta').textContent='已用 '+good.length+' 条独立线路并发（最快 '+new URL(good[0].u).hostname+'）'}catch(e){}
+    try{
+      caches.open('pan-dl-v1').then(c=>c.put(u,new Response(buf))).catch(()=>{});
+      document.getElementById('meta').textContent='已用 '+good.length+' 条独立线路 / '+N+' 段（最快 '+new URL(good[0].u,location.href).hostname+'）· 已存本机缓存';
+    }catch(e){}
     setTimeout(()=>{btn.textContent=old},3000);
   }catch(e){
     btn.textContent=old;
@@ -279,7 +298,8 @@ function showOwn(arr){
   const items=arr.filter(x=>x.type==='file'&&x.name!=='.gitkeep').map(x=>{
     const it={n:x.name, f:x.name, s:size(x.size),
               u:'./files/'+encodeURIComponent(x.name), t:'', fast:x.size<=FAST_MAX,
-              raw:'https://raw.githubusercontent.com/zqmxm/zqmxm.github.io/main/files/'+encodeURIComponent(x.name)};
+              raw:'https://raw.githubusercontent.com/zqmxm/zqmxm.github.io/main/files/'+encodeURIComponent(x.name),
+              jsd:'https://cdn.jsdelivr.net/gh/zqmxm/zqmxm.github.io@main/files/'+encodeURIComponent(x.name)};
     LOCAL.set(x.name,it); return it;
   });
   OWN=mergeOwn(items,OWN);
@@ -321,7 +341,7 @@ if(!cOwn||!cRepo||!cRel){
 /* ===== 统一上传：所有文件 -> 分片 -> 云端合并 -> 每个文件单独一个 Release ===== */
 const REPO_API='https://api.github.com/repos/zqmxm/zqmxm.github.io';
 const WF='https://api.github.com/repos/zqmxm/zqmxm.github.io/actions/workflows/pan-bigfile.yml/dispatches';
-const CHUNK=8*1024*1024, MAX=2*1024*1024*1024;
+const CHUNK=16*1024*1024, MAX=2*1024*1024*1024;
 const TKEY='pan_upload_token';
 const panel=document.getElementById('panel'), fileEl=document.getElementById('file');
 const tok=document.getElementById('tok'), rem=document.getElementById('rem');
@@ -361,14 +381,14 @@ document.getElementById('go').onclick=async()=>{
   const btn=document.getElementById('go');btn.disabled=true;
   let entries=[], jobs=[];
   try{
-    // 1) 所有文件切成 8 MiB 分片，逐片上传为 blob，一次 tree/commit 写入
+    // 1) 所有文件切成 16 MiB 分片，逐片上传为 blob，一次 tree/commit 写入
     const stamp=Date.now(), parts=[];
     fs.forEach((f,fi)=>{
       const n=Math.ceil(f.size/CHUNK), prefix='p'+stamp+'-'+fi, tag='pan-'+stamp+'-'+fi;
       jobs.push({f,prefix,tag,n});
       for(let i=0;i<n;i++)parts.push({f,idx:i,path:'files/_chunks/'+prefix+'/part_'+String(i).padStart(4,'0')});
     });
-    const CONC=5, total=parts.length;
+    const CONC=6, total=parts.length;
     msg('分片上传中（共 '+total+' 片，'+CONC+' 路并发）…');prog(2);
     let cursor=0, done=0;
     async function worker(){
