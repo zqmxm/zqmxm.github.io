@@ -125,7 +125,7 @@ function render(kw){
   meta.textContent=kw?('找到 '+shown+' / '+total+' 个文件'):('共 '+total+' 个文件，可直接下载');
 }
 q.addEventListener('input',()=>render(q.value));
-/* ===== 加速下载：多 host 独立 TCP 连接 + 自动测速加权分段 ===== */
+/* ===== 加速下载：多 host 独立 TCP 连接 + 持续吞吐测速 + 动态领段（工作窃取） ===== */
 function hostsOf(u){
   const nm=(u||'').split('/').pop()||'download', R='zqmxm/zqmxm.github.io@main/files/';
   return [u,
@@ -135,25 +135,30 @@ function hostsOf(u){
     'https://fastly.jsdelivr.net/gh/'+R+nm,
     'https://testingcf.jsdelivr.net/gh/'+R+nm];
 }
+// 测 256 KiB 的持续吞吐，而不是 64 KiB 的突发延迟——避免被"开局突发配额"骗了
+const PROBE=256*1024;
 async function probe(u){
-  const t=performance.now(), c=new AbortController(), tm=setTimeout(()=>c.abort(),5000);
+  const t=performance.now(), c=new AbortController(), tm=setTimeout(()=>c.abort(),6000);
   try{
-    const r=await fetch(u,{headers:{Range:'bytes=0-65535'},signal:c.signal});
+    const r=await fetch(u,{headers:{Range:'bytes=0-'+(PROBE-1)},signal:c.signal});
     const b=await r.arrayBuffer(); clearTimeout(tm);
     if(!b.byteLength)return null;
     const cr=r.headers.get('content-range')||'';
     const total=cr.includes('/')?Number(cr.split('/').pop()):0;
-    return {u:u,ms:Math.max(1,performance.now()-t),total:total};
+    const ms=Math.max(1,performance.now()-t);
+    return {u:u,ms:ms,rate:b.byteLength/ms,total:total,st:0,ok:0};
   }catch(e){clearTimeout(tm);return null}
 }
-function allocate(good,N){
-  const w=good.map(g=>1/g.ms), sum=w.reduce((x,y)=>x+y,0);
-  const cnt=w.map(x=>Math.max(1,Math.round(N*x/sum)));
-  let d=cnt.reduce((x,y)=>x+y,0)-N;
-  while(d>0){const j=cnt.indexOf(Math.max(...cnt));if(cnt[j]>1){cnt[j]--;d--}else break}
-  while(d<0){const j=cnt.indexOf(Math.min(...cnt));cnt[j]++;d++}
-  const out=[]; good.forEach((g,j)=>{for(let k=0;k<cnt[j];k++)out.push(g.u)});
-  return out;
+async function getPart(host,a,b,t0){
+  const c=new AbortController(), tm=setTimeout(()=>c.abort(),15000);
+  try{
+    const r=await fetch(host,{headers:{Range:'bytes='+a+'-'+b},signal:c.signal});
+    if(r.status!==206)throw new Error('range-ignored');
+    const p=new Uint8Array(await r.arrayBuffer());
+    clearTimeout(tm);
+    if(p.length!==b-a+1)throw new Error('short-part');
+    return p;
+  }catch(e){clearTimeout(tm);throw e}
 }
 async function fastDl(u,nm,btn){
   const old=btn.textContent;
@@ -163,7 +168,6 @@ async function fastDl(u,nm,btn){
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   };
-  // 已成功下载过的文件直接取本机缓存，0 流量
   try{
     if(window.caches){const hit=await (await caches.open('pan-dl-v1')).match(u);if(hit){
       const b=await hit.arrayBuffer();
@@ -173,54 +177,62 @@ async function fastDl(u,nm,btn){
   }catch(e){}
   btn.textContent='测速中…';
   try{
-    const cands=hostsOf(u);
-    const probed=await Promise.all(cands.map(probe));
-    const alive=probed.filter(Boolean).sort((x,y)=>x.ms-y.ms);
+    const probed=await Promise.all(hostsOf(u).map(probe));
+    const alive=probed.filter(Boolean).sort((x,y)=>y.rate-x.rate);
     if(!alive.length)throw new Error('no-host');
-    // 比最快线路慢 4 倍以上的不分配分段，只留作失败兜底，避免长尾拖住整批
-    const good=alive.filter(g=>g.ms<=alive[0].ms*4);
+    // 持续吞吐低于最快线路 1/5 的，不派活，只留作兜底
+    const good=alive.filter(g=>g.rate>=alive[0].rate/5);
     if(!good.length)throw new Error('no-fast-host');
     const len=alive.find(g=>g.total>0)?.total || Number((await fetch(u,{method:'HEAD'})).headers.get('content-length')||0);
     if(!len)throw new Error('no-length');
-    const N=len>4*1024*1024?Math.min(24,Math.max(12,good.length*5)):Math.max(4,good.length*2);
-    const step=Math.ceil(len/N), assign=allocate(good,N);
-    const others=alive.map(g=>g.u);
-    btn.textContent='0%';
-    const parts=new Array(N); let done=0;
-    await Promise.all(Array.from({length:N},(_,k)=>(async()=>{
-      const a=k*step, b=Math.min(len-1,(k+1)*step-1), want=b-a+1;
-      if(a>b){parts[k]=new Uint8Array(0);return}
-      const order=[assign[k]].concat(others.filter(x=>x!==assign[k]));
-      for(const host of order){
-        for(let t=0;t<2;t++){
-          try{
-            const r=await fetch(host,{headers:{Range:'bytes='+a+'-'+b}});
-            if(r.status!==206)throw new Error('range-ignored');
-            const p=new Uint8Array(await r.arrayBuffer());
-            if(p.length!==want)throw new Error('short-part');
-            parts[k]=p; done++; btn.textContent=Math.round(done/N*100)+'%';
-            return;
-          }catch(e){if(t===1)break;await new Promise(z=>setTimeout(z,400))}
+    const N=len>4*1024*1024?Math.min(32,Math.max(12,good.length*6)):Math.max(4,good.length*2);
+    const step=Math.ceil(len/N), others=alive.map(g=>g.u);
+    const parts=new Array(N); let cursor=0, doneBytes=0, doneSeg=0;
+    const t0=performance.now();
+    const tick=()=>{
+      const kb=doneBytes/1024/Math.max(0.1,(performance.now()-t0)/1000);
+      btn.textContent=Math.round(doneSeg/N*100)+'% · '+Math.round(kb)+' KB/s';
+    };
+    tick();
+    // 每个 worker 绑定一条线路；从共享游标领段——快线路自动多干，杜绝"最后几段慢悠悠"
+    const workers=[];
+    good.forEach(g=>{
+      for(let w=0;w<3;w++)workers.push((async()=>{
+        while(true){
+          const k=cursor++;
+          if(k>=N)return;
+          const a=k*step, b=Math.min(len-1,(k+1)*step-1);
+          if(a>b){parts[k]=new Uint8Array(0);continue}
+          const order=[g.u].concat(others.filter(x=>x!==g.u));
+          let got=null;
+          for(const host of order){
+            try{ got=await getPart(host,a,b); g.st++; g.ok++; break }
+            catch(e){ g.st++; }
+          }
+          if(!got)throw new Error('part-failed-'+k);
+          parts[k]=got; doneBytes+=got.length; doneSeg++; tick();
         }
-      }
-      throw new Error('part-failed-'+k);
-    })()));
+      })());
+    });
+    await Promise.all(workers);
     const buf=new Uint8Array(len); let off=0;
     for(const p of parts){buf.set(p,off);off+=p.length}
     if(off!==len)throw new Error('length-mismatch');
     if(buf[0]===0&&buf[1]===0&&buf[2]===0&&buf[3]===0)throw new Error('empty-content');
+    const secs=(performance.now()-t0)/1000;
     save(buf); btn.textContent='已完成 ✓';
     try{
       caches.open('pan-dl-v1').then(c=>c.put(u,new Response(buf))).catch(()=>{});
-      document.getElementById('meta').textContent='已用 '+good.length+' 条独立线路 / '+N+' 段（最快 '+new URL(good[0].u,location.href).hostname+'）· 已存本机缓存';
+      const perf=good.slice().sort((x,y)=>y.ok-y.ok);
+      document.getElementById('meta').textContent='已用 '+good.length+' 条线路 / '+N+' 段 · 平均 '+Math.round(len/1024/secs)+' KB/s · 主力 '+
+        (new URL(perf[0].u,location.href).hostname)+' 领了 '+perf[0].ok+' 段 · 已存本机缓存';
     }catch(e){}
-    setTimeout(()=>{btn.textContent=old},3000);
+    setTimeout(()=>{btn.textContent=old},4000);
   }catch(e){
     btn.textContent=old;
-    // 回退：原生 <a> 下载，不受 CORS 预检限制
     const a=document.createElement('a'); a.href=u; a.download=nm||'download';
     document.body.appendChild(a); a.click(); a.remove();
-    document.getElementById('meta').textContent='加速线路不可用，已切换浏览器原生下载；也可点「线路2」或「备用」';
+    document.getElementById('meta').textContent='加速线路不可用，已切换浏览器原生下载；也可点「线路2」「线路3」或「备用」';
   }
 }
 
