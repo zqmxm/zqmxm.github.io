@@ -39,6 +39,7 @@ jobs:
         if: always()
         env:
           IN_PREFIX: ${{ inputs.prefix }}
+          IN_FILENAME: ${{ inputs.filename }}
         run: |
           set -euo pipefail
           git config user.name "pan-bot"
@@ -47,13 +48,16 @@ jobs:
           for i in 1 2 3 4 5 6; do
             git fetch origin main
             git reset --hard origin/main
-            if [ ! -d "files/_chunks/$IN_PREFIX" ]; then
-              echo "chunks already cleaned"
-              break
+            # 小文件额外留一份同域 CDN 副本（走 Fastly、支持断点续传与前端并发加速）
+            if [ -f "$IN_FILENAME" ] && [ "$(stat -c%s "$IN_FILENAME")" -le 52428800 ]; then
+              mkdir -p files
+              cp "$IN_FILENAME" "files/$IN_FILENAME"
+              echo "same-origin copy: files/$IN_FILENAME"
             fi
             git rm -r --ignore-unmatch "files/_chunks/$IN_PREFIX"
+            git add -A files/
             if git diff --cached --quiet; then echo "nothing to commit"; break; fi
-            git commit -m "pan: cleanup chunks $IN_PREFIX (server)"
+            git commit -m "pan: cleanup chunks $IN_PREFIX + same-origin CDN copy (server)"
             if git push origin main; then echo "chunks cleaned on server"; break; fi
             echo "push conflicted, retry $i"
             sleep 4
