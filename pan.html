@@ -78,7 +78,7 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
   <div class="pbar" id="pbar"><i id="pin"></i></div>
   <div class="row"><button class="btn" id="go">开始上传并发布</button><button class="btn ghost" id="clr">清除已存令牌</button></div>
   <div class="stat" id="stat"></div>
-  <div class="mini">每个文件会单独自动创建一个 Release，全程在本页完成、不跳 GitHub。首次填一次有 repo 写权限的令牌并勾选记住，之后直接选文件即可。不要在公用设备上勾选「记住」。云端合并约需 1～6 分钟，手机端建议 ≤500 MiB，超大文件用电脑浏览器更稳。</div>
+  <div class="mini">每个文件会单独自动创建一个 Release，全程在本页完成、不跳 GitHub。首次填一次有 repo 写权限的令牌并勾选记住，之后直接选文件即可。不要在公用设备上勾选「记住」。云端合并约需 1～6 分钟；即使中途关闭页面，服务器也会自动完成发布并清理碎片，不会有残留。手机端建议 ≤500 MiB，超大文件用电脑浏览器更稳。</div>
 </div>
 
 <input class="search" id="q" placeholder="搜索文件名或软件名…" autocomplete="off">
@@ -290,7 +290,7 @@ document.getElementById('go').onclick=async()=>{
       if(r.ok){const rs=await r.json();rs.forEach(x=>{if((x.assets||[]).length)left.delete(x.tag_name)})}
       msg('云端合并中，已等待 '+sec+' 秒，剩 '+left.size+' 个…');
     }
-    // 4) 一次性清理所有分片（与云端发布解耦，失败不影响已发布附件）
+    // 4) 前端即时清理（加速）；若中途关页面，云端工作流会兜底清理
     prog(92);
     try{
       const ref2=await gh('GET','/git/ref/heads/main',undefined,t);
