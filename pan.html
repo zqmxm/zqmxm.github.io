@@ -78,7 +78,7 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
   <div class="pbar" id="pbar"><i id="pin"></i></div>
   <div class="row"><button class="btn" id="go">开始上传并发布</button><button class="btn ghost" id="clr">清除已存令牌</button></div>
   <div class="stat" id="stat"></div>
-  <div class="mini">每个文件会单独自动创建一个 Release，全程在本页完成、不跳 GitHub。首次填一次有 repo 写权限的令牌并勾选记住，之后直接选文件即可。不要在公用设备上勾选「记住」。云端合并约需 1～6 分钟；即使中途关闭页面，服务器也会自动完成发布并清理碎片，不会有残留。手机端建议 ≤500 MiB，超大文件用电脑浏览器更稳。</div>
+  <div class="mini">每个文件会单独自动创建一个 Release，全程在本页完成、不跳 GitHub。首次填一次有 repo 写权限的令牌并勾选记住，之后直接选文件即可。不要在公用设备上勾选「记住」。分片并发上传、云端合并约需 1～3 分钟；即使中途关闭页面，服务器也会自动完成发布并清理碎片，不会有残留。手机端建议 ≤500 MiB，超大文件用电脑浏览器更稳。</div>
 </div>
 
 <input class="search" id="q" placeholder="搜索文件名或软件名…" autocomplete="off">
@@ -89,7 +89,7 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
 <div class="cap" id="cap">容量：读取中…</div>
 <div class="note"><b>自动同步</b>：本页会自动读取 <code>omni-repo</code> 与本仓库的 Release 附件，任何新 Release 附件<b>刷新本页即自动出现</b>（数据缓存 30 分钟）。你在本页上传的文件固定显示在最上面的「我上传的文件」，存在 GitHub 服务器上，过几天、换设备、清缓存都还在。</div>
 <div class="note"><b>关于下载</b>：所有「下载」按钮均为直链，点击后浏览器直接保存文件，不弹登录框。压缩包（.zip / .rar / .7z）、视频（.mp4 / .mkv / .mov 等）、文档等任意格式都会出现在列表里；Windows 程序与安卓应用为可直接运行的安装包。</div>
-<div class="note"><b>上传规则</b>：所有文件统一走 Release 附件通道，<b>每个文件单独自动创建一个 Release</b>；单个 &lt;2 GiB，自动分片上传 + 云端合并，压缩包、视频、文档等任意格式均可。Git LFS 单文件同为 2 GiB，但不能用于 Pages 站点且需命令行，不走这条路。</div>
+<div class="note"><b>上传规则</b>：所有文件统一走 Release 附件通道，<b>每个文件单独自动创建一个 Release</b>；单个 &lt;2 GiB，自动分片上传（5 路并发）+ 云端合并，压缩包、视频、文档等任意格式均可。Git LFS 单文件同为 2 GiB，但不能用于 Pages 站点且需命令行，不走这条路。</div>
 <div class="note"><b>容量上限（已开到最大）</b>：这个盘没有配额开关，GitHub 对仓库只给建议值——建议 <b>&lt;1 GB</b>、强烈建议 <b>&lt;5 GB</b>，官方推荐最大磁盘占用 <b>10 GB</b>。下载区 Release 附件不占仓库容量，<b>总量与下载流量均不限</b>。所以实际可用空间 = 仓库区按 1~10 GB 用 + 全部文件以 Release 附件存放，不受容量建议线约束。</div>
 </main>
 <footer>zqm · 文件托管于 GitHub Releases 与本仓库 · 长期有效</footer>
@@ -257,14 +257,21 @@ document.getElementById('go').onclick=async()=>{
       jobs.push({f,prefix,tag,n});
       for(let i=0;i<n;i++)parts.push({f,idx:i,path:'files/_chunks/'+prefix+'/part_'+String(i).padStart(4,'0')});
     });
-    msg('分片上传中（共 '+parts.length+' 片）…');prog(2);
-    for(let k=0;k<parts.length;k++){
-      const p=parts[k], buf=await p.f.slice(p.idx*CHUNK,(p.idx+1)*CHUNK).arrayBuffer();
-      const b=await gh('POST','/git/blobs',{content:ab2b64(buf),encoding:'base64'},t);
-      p.sha=b.sha;
-      prog(2+Math.round((k+1)/parts.length*58));
-      msg('分片上传中 '+(k+1)+' / '+parts.length);
+    const CONC=5, total=parts.length;
+    msg('分片上传中（共 '+total+' 片，'+CONC+' 路并发）…');prog(2);
+    let cursor=0, done=0;
+    async function worker(){
+      while(true){
+        const k=cursor++;
+        if(k>=total)break;
+        const p=parts[k], buf=await p.f.slice(p.idx*CHUNK,(p.idx+1)*CHUNK).arrayBuffer();
+        const b=await gh('POST','/git/blobs',{content:ab2b64(buf),encoding:'base64'},t);
+        p.sha=b.sha; done++;
+        prog(2+Math.round(done/total*58));
+        msg('分片上传中 '+done+' / '+total+'（'+CONC+' 路并发）');
+      }
     }
+    await Promise.all(Array.from({length:Math.min(CONC,total)},worker));
     msg('写入仓库…');prog(62);
     const ref=await gh('GET','/git/ref/heads/main',undefined,t);
     const cm=await gh('GET','/git/commits/'+ref.object.sha,undefined,t);
@@ -283,24 +290,27 @@ document.getElementById('go').onclick=async()=>{
     }
     // 3) 等待所有 Release 发布完成
     msg('云端合并中，等待 '+fs.length+' 个 Release 发布…');prog(78);
-    const left=new Set(jobs.map(o=>o.tag));let sec=0;
-    for(let k=0;k<60&&left.size;k++){
-      await sleep(9000); sec+=9;
-      const r=await fetch('https://api.github.com/repos/zqmxm/zqmxm.github.io/releases?per_page=100',{headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+t}});
-      if(r.ok){const rs=await r.json();rs.forEach(x=>{if((x.assets||[]).length)left.delete(x.tag_name)})}
+    const left=new Map(jobs.map(o=>[o.tag,o]));let sec=0;
+    for(let k=0;k<90&&left.size;k++){
+      await sleep(4000); sec+=4;
+      await Promise.all([...left.keys()].map(async tag=>{
+        try{
+          const r=await fetch('https://api.github.com/repos/zqmxm/zqmxm.github.io/releases/tags/'+encodeURIComponent(tag),
+            {headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+t}});
+          if(!r.ok)return;
+          const x=await r.json(), a=(x.assets||[])[0];
+          if(!a||!a.browser_download_url)return;
+          left.delete(tag);
+          const o=jobs.find(j=>j.tag===tag);
+          const it={n:o.f.name.replace(/\.[^.]+$/,'')||o.f.name,f:o.f.name,s:size(a.size||o.f.size),
+                    u:a.browser_download_url,t:(a.created_at||'').slice(0,10)};
+          if(!OWN.some(i=>i.u===it.u)){OWN.unshift(it);render(q.value)}
+        }catch(e){}
+      }));
       msg('云端合并中，已等待 '+sec+' 秒，剩 '+left.size+' 个…');
     }
-    // 4) 前端即时清理（加速）；若中途关页面，云端工作流会兜底清理
-    prog(92);
-    try{
-      const ref2=await gh('GET','/git/ref/heads/main',undefined,t);
-      const cm2=await gh('GET','/git/commits/'+ref2.object.sha,undefined,t);
-      const del=entries.map(e=>({path:e.path,mode:'100644',type:'blob',sha:null}));
-      const tr2=await gh('POST','/git/trees',{base_tree:cm2.tree.sha,tree:del},t);
-      const nc2=await gh('POST','/git/commits',{message:'pan: cleanup chunks',tree:tr2.sha,parents:[ref2.object.sha]},t);
-      await gh('PATCH','/git/refs/heads/main',{sha:nc2.sha},t);
-    }catch(e){}
-    prog(100);
+    // 4) 分片清理已完全交由云端工作流（always 执行），前端不再重复提交，省一次 commit
+    prog(96);
     try{localStorage.removeItem(LKEY);localStorage.removeItem(CKEY);localStorage.removeItem(RKEY)}catch(e){}
     const fresh=await fetchRelAll().catch(()=>null);
     if(fresh){const g=buildRel(fresh);if(g){save(LKEY,g);showRel(g)}}
