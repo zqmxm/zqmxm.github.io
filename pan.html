@@ -87,9 +87,9 @@ footer{text-align:center;color:#b5b5b5;font-size:.82rem;padding:2rem 1rem 3rem}
 <div id="own"></div>
 
 <div class="cap" id="cap">容量：读取中…</div>
-<div class="note"><b>自动同步</b>：本页会自动读取 <code>omni-repo</code> 与本仓库的 Release 附件，任何新 Release 附件<b>刷新本页即自动出现</b>（数据缓存 30 分钟）。你在本页上传的文件同样自动加入列表。</div>
-<div class="note"><b>关于下载</b>：所有「下载」按钮均为直链，点击后浏览器直接保存文件，不弹登录框。压缩包（.zip / .rar / .7z）自动归入「压缩包 / 源码包」分组；Windows 程序与安卓应用为可直接运行的安装包。</div>
-<div class="note"><b>上传规则</b>：所有文件统一走 Release 附件通道，<b>每个文件单独自动创建一个 Release</b>；单个 &lt;2 GiB，自动分片上传 + 云端合并。Git LFS 单文件同为 2 GiB，但不能用于 Pages 站点且需命令行，不走这条路。</div>
+<div class="note"><b>自动同步</b>：本页会自动读取 <code>omni-repo</code> 与本仓库的 Release 附件，任何新 Release 附件<b>刷新本页即自动出现</b>（数据缓存 30 分钟）。你在本页上传的文件固定显示在最上面的「我上传的文件」，存在 GitHub 服务器上，过几天、换设备、清缓存都还在。</div>
+<div class="note"><b>关于下载</b>：所有「下载」按钮均为直链，点击后浏览器直接保存文件，不弹登录框。压缩包（.zip / .rar / .7z）、视频（.mp4 / .mkv / .mov 等）、文档等任意格式都会出现在列表里；Windows 程序与安卓应用为可直接运行的安装包。</div>
+<div class="note"><b>上传规则</b>：所有文件统一走 Release 附件通道，<b>每个文件单独自动创建一个 Release</b>；单个 &lt;2 GiB，自动分片上传 + 云端合并，压缩包、视频、文档等任意格式均可。Git LFS 单文件同为 2 GiB，但不能用于 Pages 站点且需命令行，不走这条路。</div>
 <div class="note"><b>容量上限（已开到最大）</b>：这个盘没有配额开关，GitHub 对仓库只给建议值——建议 <b>&lt;1 GB</b>、强烈建议 <b>&lt;5 GB</b>，官方推荐最大磁盘占用 <b>10 GB</b>。下载区 Release 附件不占仓库容量，<b>总量与下载流量均不限</b>。所以实际可用空间 = 仓库区按 1~10 GB 用 + 全部文件以 Release 附件存放，不受容量建议线约束。</div>
 </main>
 <footer>zqm · 文件托管于 GitHub Releases 与本仓库 · 长期有效</footer>
@@ -122,7 +122,7 @@ function render(kw){
 q.addEventListener('input',()=>render(q.value));
 render('');
 // 匿名读取本仓库 files/ 目录，自动把上传的压缩包加进列表
-const CKEY='pan_files_v1', RKEY='pan_repo_v1', LKEY='pan_rel_v1', TTL=30*60*1000;
+const CKEY='pan_files_v1', RKEY='pan_repo_v1', LKEY='pan_rel_v2', TTL=30*60*1000;
 const REL_REPOS=['zqmxm/omni-repo','zqmxm/zqmxm.github.io'];
 async function fetchRelAll(){
   let all=[];
@@ -138,7 +138,9 @@ async function fetchRelAll(){
   return all.length?all:null;
 }
 const BAD=['untagged-24828356a6f065e0db7f'];  // 已知失效附件，不进列表
-const ARCH=['.zip','.rar','.7z','.tar.gz','.tgz','.tar'], MISC=['.txt','.md','.json','.sha256'];
+const ARCH=['.zip','.rar','.7z','.tar.gz','.tgz','.tar'], MISC=['.txt','.md','.json','.sha256','.sha1','.csv','.log'];
+const VIDEO=['.mp4','.avi','.mov','.mkv','.webm','.flv','.wmv','.m4v','.mpg','.mpeg','.ts','.3gp'];
+const MINE_MARK='/zqmxm/zqmxm.github.io/releases/download/';
 const ends=(f,a)=>a.some(x=>f.endsWith(x));
 function buildRel(arr){
   if(!Array.isArray(arr))return null;
@@ -150,15 +152,29 @@ function buildRel(arr){
       all.push({n:n,f:a.name,s:size(a.size||0),u:a.browser_download_url,t:(a.created_at||'').slice(0,10)});
     });
   });
+  // 本仓库 Release = 你在本页上传的文件，固定置顶显示
+  const mine=all.filter(i=>i.u.includes(MINE_MARK));
+  const rest=all.filter(i=>!i.u.includes(MINE_MARK));
   const gs=[
-    ['Windows 程序',all.filter(i=>i.f.toLowerCase().endsWith('.exe'))],
-    ['安卓应用',all.filter(i=>i.f.toLowerCase().endsWith('.apk'))],
-    ['压缩包 / 源码包',all.filter(i=>ends(i.f.toLowerCase(),ARCH))],
-    ['校验与其他',all.filter(i=>ends(i.f.toLowerCase(),MISC))]
+    ['Windows 程序',rest.filter(i=>i.f.toLowerCase().endsWith('.exe'))],
+    ['安卓应用',rest.filter(i=>i.f.toLowerCase().endsWith('.apk'))],
+    ['压缩包 / 源码包',rest.filter(i=>ends(i.f.toLowerCase(),ARCH))],
+    ['视频',rest.filter(i=>ends(i.f.toLowerCase(),VIDEO))],
+    ['校验与其他',rest.filter(i=>ends(i.f.toLowerCase(),MISC))]
   ];
-  return gs.filter(g=>g[1].length).map(g=>({title:g[0],items:g[1]}));
+  const used=new Set(); gs.forEach(g=>g[1].forEach(i=>used.add(i.u)));
+  gs.push(['其他文件',rest.filter(i=>!used.has(i.u))]);  // 兜底，任何格式都不会丢
+  return {mine:mine,groups:gs.filter(g=>g[1].length).map(g=>({title:g[0],items:g[1]}))};
 }
-function showRel(g){if(g&&g.length){DATA=g;render(q.value)}}
+function showRel(o){
+  if(!o)return;
+  if(o.groups&&o.groups.length)DATA=o.groups;
+  if(Array.isArray(o.mine)){
+    const have=new Set(o.mine.map(i=>i.u));
+    OWN=o.mine.concat(OWN.filter(i=>!have.has(i.u)));
+  }
+  render(q.value);
+}
 function cached(k){try{const v=JSON.parse(localStorage.getItem(k));if(v&&Date.now()-v.t<TTL)return v.d}catch(e){}return null}
 function save(k,d){try{localStorage.setItem(k,JSON.stringify({t:Date.now(),d:d}))}catch(e){}}
 function showRepo(d){
