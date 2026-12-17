@@ -125,38 +125,49 @@ function render(kw){
 q.addEventListener('input',()=>render(q.value));
 /* ===== 加速下载：同源 CDN 支持 Range，多段并发拉取后合并保存 ===== */
 async function fastDl(u,nm,btn){
-  const old=btn.textContent; btn.textContent='测速中…';
+  const old=btn.textContent; btn.textContent='准备中…';
+  const save=(buf)=>{
+    const url=URL.createObjectURL(new Blob([buf]));
+    const a=document.createElement('a'); a.href=url; a.download=nm||'download';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),60000);
+  };
   try{
     const h=await fetch(u,{method:'HEAD'});
     const len=Number(h.headers.get('content-length')||0);
-    if(!len||!/bytes/i.test(h.headers.get('accept-ranges')||''))throw 0;
-    const N=len>4*1024*1024?6:3, step=Math.ceil(len/N), parts=new Array(N);
-    let done=0;
+    if(!len||!/bytes/i.test(h.headers.get('accept-ranges')||''))throw new Error('no-range');
+    const N=len>4*1024*1024?6:3, step=Math.ceil(len/N);
+    const parts=new Array(N); let done=0;
     btn.textContent='0%';
-    await Promise.all(parts.map((_,k)=>(async()=>{
-      const a=k*step,b=Math.min(len-1,(k+1)*step-1);
+    // 注意：new Array(N).map 是稀疏数组、回调一次都不会执行，必须用 Array.from
+    await Promise.all(Array.from({length:N},(_,k)=>(async()=>{
+      const a=k*step, b=Math.min(len-1,(k+1)*step-1), want=b-a+1;
       if(a>b){parts[k]=new Uint8Array(0);return}
       for(let t=0;t<3;t++){
         try{
           const r=await fetch(u,{headers:{Range:'bytes='+a+'-'+b}});
-          if(!r.ok)throw 0;
-          parts[k]=new Uint8Array(await r.arrayBuffer());
-          done++; btn.textContent=Math.round(done/N*100)+'%';
+          if(r.status!==206)throw new Error('range-ignored');
+          const p=new Uint8Array(await r.arrayBuffer());
+          if(p.length!==want)throw new Error('short-part');
+          parts[k]=p; done++; btn.textContent=Math.round(done/N*100)+'%';
           return;
         }catch(e){if(t===2)throw e;await new Promise(z=>setTimeout(z,600))}
       }
     })()));
     const buf=new Uint8Array(len); let off=0;
-    parts.forEach(p=>{buf.set(p,off);off+=p.length});
-    const url=URL.createObjectURL(new Blob([buf]));
-    const a=document.createElement('a'); a.href=url; a.download=nm||'download';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),60000);
-    btn.textContent=old;
+    for(const p of parts){buf.set(p,off);off+=p.length}
+    if(off!==len)throw new Error('length-mismatch');
+    save(buf); btn.textContent='已完成 ✓';
+    setTimeout(()=>{btn.textContent=old},3000);
   }catch(e){
     btn.textContent=old;
-    document.getElementById('meta').textContent='加速下载不可用，请点旁边「下载」或「备用」';
-    window.open(u,'_blank','noopener');
+    // 不 window.open（可能打开错误页），回退成浏览器原生下载
+    try{
+      const r=await fetch(u); const b=await r.arrayBuffer();
+      if(b.byteLength>0){save(new Uint8Array(b));
+        document.getElementById('meta').textContent='并发加速不可用，已用单连接下载';return}
+    }catch(e2){}
+    document.getElementById('meta').textContent='下载失败，请点「下载」或「备用」，或刷新后重试';
   }
 }
 document.addEventListener('click',e=>{
