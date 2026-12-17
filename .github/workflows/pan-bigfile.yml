@@ -33,3 +33,26 @@ jobs:
           gh release create "$IN_TAG" "$IN_FILENAME" \
             --title "$IN_FILENAME" \
             --notes "由网盘站内上传自动发布"
+      - name: Cleanup chunks on server
+        if: success()
+        env:
+          IN_PREFIX: ${{ inputs.prefix }}
+        run: |
+          set -euo pipefail
+          git config user.name "pan-bot"
+          git config user.email "pan-bot@users.noreply.github.io"
+          # 多个文件并发发布时 push 可能撞车，拉最新后重试
+          for i in 1 2 3 4 5 6; do
+            git fetch origin main
+            git reset --hard origin/main
+            if [ ! -d "files/_chunks/$IN_PREFIX" ]; then
+              echo "chunks already cleaned"
+              break
+            fi
+            git rm -r --ignore-unmatch "files/_chunks/$IN_PREFIX"
+            if git diff --cached --quiet; then echo "nothing to commit"; break; fi
+            git commit -m "pan: cleanup chunks $IN_PREFIX (server)"
+            if git push origin main; then echo "chunks cleaned on server"; break; fi
+            echo "push conflicted, retry $i"
+            sleep 4
+          done
