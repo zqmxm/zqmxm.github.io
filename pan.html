@@ -104,8 +104,9 @@ function row(i,fromOwn){
   const sub=fromOwn?(i.f+' · '+i.s):(i.f+' · '+i.s+' · '+i.t);
   const nm=(i.n&&i.n.indexOf('.')>0)?i.n:i.f;
   const fast=i.fast?'<a class="dl fast" href="#" data-fast="'+esc(i.u)+'" data-name="'+esc(nm)+'">⚡ 加速下载</a>':'';
+  const raw=i.raw?'<a class="dl alt" href="'+esc(i.raw)+'" target="_blank" rel="noopener">线路2</a>':'';
   const alt=i.alt?'<a class="dl alt" href="'+esc(i.alt)+'" target="_blank" rel="noopener">备用</a>':'';
-  return '<div class="item"><div class="ico">'+esc(ext)+'</div><div class="info"><b>'+esc(i.n)+'</b><small>'+esc(sub)+'</small></div>'+fast+'<a class="dl" href="'+esc(i.u)+'" download="'+esc(nm)+'">下载</a>'+alt+'</div>';
+  return '<div class="item"><div class="ico">'+esc(ext)+'</div><div class="info"><b>'+esc(i.n)+'</b><small>'+esc(sub)+'</small></div>'+fast+'<a class="dl" href="'+esc(i.u)+'" download="'+esc(nm)+'">下载</a>'+raw+alt+'</div>';
 }
 function render(kw){
   kw=(kw||'').trim().toLowerCase(); let total=0, shown=0, out='';
@@ -136,7 +137,7 @@ async function fastDl(u,nm,btn){
     const h=await fetch(u,{method:'HEAD'});
     const len=Number(h.headers.get('content-length')||0);
     if(!len||!/bytes/i.test(h.headers.get('accept-ranges')||''))throw new Error('no-range');
-    const N=len>4*1024*1024?6:3, step=Math.ceil(len/N);
+    const N=len>4*1024*1024?12:4, step=Math.ceil(len/N);
     const parts=new Array(N); let done=0;
     btn.textContent='0%';
     // 注意：new Array(N).map 是稀疏数组、回调一次都不会执行，必须用 Array.from
@@ -167,7 +168,7 @@ async function fastDl(u,nm,btn){
       if(b.byteLength>0){save(new Uint8Array(b));
         document.getElementById('meta').textContent='并发加速不可用，已用单连接下载';return}
     }catch(e2){}
-    document.getElementById('meta').textContent='下载失败，请点「下载」或「备用」，或刷新后重试';
+    document.getElementById('meta').textContent='下载失败，请点「下载」「线路2」或「备用」换条线路，或刷新后重试';
   }
 }
 document.addEventListener('click',e=>{
@@ -243,7 +244,8 @@ function showOwn(arr){
   LOCAL=new Map();
   const items=arr.filter(x=>x.type==='file'&&x.name!=='.gitkeep').map(x=>{
     const it={n:x.name, f:x.name, s:size(x.size),
-              u:'./files/'+encodeURIComponent(x.name), t:'', fast:x.size<=FAST_MAX};
+              u:'./files/'+encodeURIComponent(x.name), t:'', fast:x.size<=FAST_MAX,
+              raw:'https://raw.githubusercontent.com/zqmxm/zqmxm.github.io/main/files/'+encodeURIComponent(x.name)};
     LOCAL.set(x.name,it); return it;
   });
   OWN=mergeOwn(items,OWN);
